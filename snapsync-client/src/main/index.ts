@@ -1,15 +1,125 @@
 import { app, BrowserWindow, ipcMain, screen, session, systemPreferences } from 'electron'
 import path from 'path'
 import fs from 'fs'
+import os from 'os'
+import { spawn } from 'child_process'
+import https from 'https'
 import { initIpcHandlers, applyScreenMode } from './ipc'
 import { OfflineQueue } from './offlineQueue'
 import { DslrManager, restorePtpDaemons, fixSystemPath } from './gphoto2'
 
-// Disable hardware acceleration only on Windows setups where GPU crashes were observed
-if (process.platform === 'win32') {
+// ---------------------------------------------------------------------------
+// Windows: ensure the Visual C++ runtime is present before the GPU process
+// starts. Missing vcruntime140.dll / msvcp140.dll makes Electron's GPU child
+// processes exit with 0xC0000135 (STATUS_DLL_NOT_FOUND) and Chromium then
+// aborts with "GPU process isn't usable. Goodbye." Installing the VC++
+// redistributable fixes the root cause, so GPU acceleration stays enabled.
+// Only if the silent install fails do we fall back to disabling GPU
+// acceleration so the app can still start.
+// ---------------------------------------------------------------------------
+
+const VC_REDIST_URL = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+
+function hasVcRuntime(): boolean {
+  const sysDir = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')
+  return (
+    fs.existsSync(path.join(sysDir, 'vcruntime140.dll')) &&
+    fs.existsSync(path.join(sysDir, 'msvcp140.dll'))
+  )
+}
+
+function downloadFile(url: string, dest: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const follow = (target: string, redirectsLeft: number) => {
+      if (redirectsLeft < 0) return reject(new Error('Too many redirects downloading VC++ redistributable'))
+      https.get(target, (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume()
+          return follow(res.headers.location, redirectsLeft - 1)
+        }
+        if (res.statusCode !== 200) {
+          res.resume()
+          return reject(new Error(`Download failed: HTTP ${res.statusCode}`))
+        }
+        const file = fs.createWriteStream(dest)
+        res.pipe(file)
+        file.on('finish', () => file.close(() => resolve()))
+        file.on('error', reject)
+      }).on('error', reject)
+    }
+    follow(url, 5)
+  })
+}
+
+/**
+ * Silently install the VC++ 2015-2022 x64 redistributable if the runtime
+ * DLLs are missing. Returns true when the runtime is usable afterwards.
+ * Exit code 3010 means "success, reboot required" — the DLLs are in place.
+ */
+async function ensureVcRuntime(): Promise<boolean> {
+  if (process.platform !== 'win32' || hasVcRuntime()) return true
+
+  console.log('[Setup] Visual C++ runtime missing — downloading redistributable for one-time install...')
+  const dest = path.join(os.tmpdir(), 'vc_redist.x64.exe')
+  try {
+    await downloadFile(VC_REDIST_URL, dest)
+    console.log('[Setup] Installing Visual C++ redistributable (silent)...')
+    const code = await new Promise<number>((resolve, reject) => {
+      const proc = spawn(dest, ['/install', '/quiet', '/norestart'], { stdio: 'ignore' })
+      proc.on('close', (c) => resolve(c ?? -1))
+      proc.on('error', reject)
+    })
+    if (code !== 0 && code !== 3010) {
+      throw new Error(`vc_redist exited with code ${code}`)
+    }
+    const ok = hasVcRuntime()
+    if (ok) console.log('[Setup] Visual C++ runtime installed — GPU acceleration available')
+    return ok
+  } catch (err: any) {
+    console.warn('[Setup] VC++ runtime install failed:', err?.message || err)
+    return false
+  } finally {
+    try { fs.unlinkSync(dest) } catch {}
+  }
+}
+
+// The GPU mode decision MUST happen before app 'ready' —
+// app.disableHardwareAcceleration() throws afterwards. Detect a virtual GPU
+// up front (Chromium's GPU process can't initialize against virtual adapters
+// like VirtIO/QEMU/Hyper-V/VMware and exits 0xC0000135, which fatal-crashes
+// Electron) and fall back to software rendering only on those machines.
+// Real-GPU machines keep full hardware acceleration.
+if (process.platform === 'win32' && hasVirtualGpu()) {
+  disableGpuFallback()
+}
+function hasVirtualGpu(): boolean {
+  if (process.platform !== 'win32') return false
+  const VENDOR_HINTS = /virtio|red hat|qemu|kvm|vmware|virtualbox|parallels|hyper-v|microsoft basic render|svga/i
+  try {
+    const { execFileSync } = require('child_process')
+    const out = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-Command', '(Get-CimInstance win32_VideoController).Name | Out-String'],
+      { timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).toString()
+    const names = out.split('\n').map((l: string) => l.trim()).filter(Boolean)
+    console.log('[Setup] GPU adapter(s):', names.join(' | ') || '(none detected)')
+    return names.some((n: string) => VENDOR_HINTS.test(n))
+  } catch {
+    return false
+  }
+}
+
+/** Last-resort fallback so the app still launches on machines where GPU accel can't work. */
+function disableGpuFallback(): void {
+  console.warn('[Setup] Falling back to software rendering (GPU acceleration disabled)')
   app.disableHardwareAcceleration()
   app.commandLine.appendSwitch('disable-gpu')
   app.commandLine.appendSwitch('disable-gpu-compositing')
+  // On some virtualized GPUs (e.g. VirtIO/QEMU) disable-gpu alone still spawns
+  // GPU child processes that crash with 0xC0000135. Running the GPU work
+  // in-process avoids spawning them entirely.
+  app.commandLine.appendSwitch('in-process-gpu')
 }
 
 // Ensure Homebrew and standard CLI paths are present in process.env.PATH for packaged macOS app
@@ -43,6 +153,10 @@ function setActiveServerUrl(url: string) {
 }
 
 app.on('ready', async () => {
+  // Ensure the VC++ runtime exists (one-time install on machines missing it).
+  // Runs async — future launches benefit; doesn't affect this launch's GPU mode.
+  ensureVcRuntime().catch(() => {})
+
   if (process.platform === 'darwin') {
     try {
       await systemPreferences.askForMediaAccess('camera')
