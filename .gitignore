@@ -44,3 +44,6 @@ snapsync-share/storage/
 # Windows Client Binaries
 snapsync-client/digiCamControl/
 snapsync-client/help.txt
+
+# Bundled gphoto2 Windows binaries (large, downloaded during setup)
+snapsync-client/vendor/
