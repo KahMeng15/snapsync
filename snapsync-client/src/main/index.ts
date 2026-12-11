@@ -71,22 +71,6 @@ app.on('ready', async () => {
     if (s.screenMode) initialScreenMode = s.screenMode
   } catch {}
 
-  // Spawn bundled digiCamControl for Windows
-  if (process.platform === 'win32') {
-    const { spawn } = require('child_process')
-    const dccPath = app.isPackaged 
-      ? path.join(process.resourcesPath, 'digiCamControl', 'CameraControl.exe')
-      : path.join(ROOT, 'digiCamControl', 'CameraControl.exe')
-    
-    if (fs.existsSync(dccPath)) {
-      console.log('Spawning bundled digiCamControl from:', dccPath)
-      const dccProc = spawn(dccPath, ['/minimized'], { detached: true, stdio: 'ignore' })
-      dccProc.unref()
-    } else {
-      console.warn('Bundled digiCamControl not found at:', dccPath)
-    }
-  }
-
   mainWindow = new BrowserWindow({
     width: Math.min(screenWidth, 1920),
     height: Math.min(screenHeight, 1080),

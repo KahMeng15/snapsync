@@ -1,21 +1,21 @@
 /**
  * gphoto2.ts — DSLR / Mirrorless camera integration
  *
- * Supports two backends, selected automatically at runtime:
- *  • macOS / Linux: gphoto2 CLI (install via `brew install gphoto2`)
- *  • Windows:       DigiCamControl HTTP API (http://localhost:5513)
+ * Single backend on all platforms:
+ *  • All platforms: gphoto2 CLI (macOS: `brew install gphoto2`; Windows:
+ *    bundled gphoto2-win build — camera USB device must be bound to the
+ *    WinUSB driver via Zadig, one time per machine)
  *
  * Features
  *  • Auto-detect connected cameras via USB
  *  • Live preview JPEG stream at ~15 FPS pushed as base64 to the renderer
  *  • Capture: stop liveview → fire shutter → download JPEG → resume liveview
- *  • Save to both SD card and PC (--keep flag / DigiCamControl default)
+ *  • Save to both SD card and PC (--keep flag)
  *  • JPEG-only download (RAW files are skipped)
  *  • Periodic disconnect detection (every 5 s) with event emission
  */
 
 import { spawn, ChildProcess } from 'child_process'
-import http from 'http'
 import path from 'path'
 import fs from 'fs'
 import { app, BrowserWindow } from 'electron'
@@ -61,18 +61,54 @@ fixSystemPath()
  * Checks common installation paths directly if not found in PATH.
  */
 export function getGphoto2Bin(): string {
-  const candidates = [
+  const candidates: string[] = []
+
+  if (process.platform === 'win32') {
+    // Bundled gphoto2 Windows build (shipped via extraResource as gphoto2-win/)
+    candidates.push(
+      app.isPackaged
+        ? path.join(process.resourcesPath, 'gphoto2-win', 'gphoto2.exe')
+        : path.join(__dirname, '..', '..', 'vendor', 'gphoto2-win', 'gphoto2.exe'),
+      path.join(process.cwd(), 'vendor', 'gphoto2-win', 'gphoto2.exe'),
+    )
+  }
+
+  candidates.push(
     '/opt/homebrew/bin/gphoto2',
     '/usr/local/bin/gphoto2',
     '/opt/local/bin/gphoto2',
     '/usr/bin/gphoto2',
     '/bin/gphoto2',
     `${process.env.HOME || ''}/.local/bin/gphoto2`,
-  ]
+  )
+
   for (const c of candidates) {
     if (c && fs.existsSync(c)) return c
   }
-  return 'gphoto2'
+  return process.platform === 'win32' ? 'gphoto2.exe' : 'gphoto2'
+}
+
+/**
+ * True when a usable gphoto2 binary is present (bundled or on PATH).
+ * Used at startup to confirm the gphoto2 backend is available.
+ */
+export function gphoto2BinExists(): boolean {
+  try {
+    if (process.platform === 'win32') {
+      const bin = getGphoto2Bin()
+      // The bare 'gphoto2.exe' fallback has not been verified to exist on disk
+      if (bin === 'gphoto2.exe') return false
+      return true
+    }
+    const bin = getGphoto2Bin()
+    if (bin !== 'gphoto2') return true
+    // Fall back to PATH lookup for Unix
+    const { execFileSync } = require('child_process')
+    execFileSync('which', ['gphoto2'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -235,153 +271,6 @@ export function restorePtpDaemons(): Promise<void> {
       resolve()
     })
   })
-}
-
-/**
- * Download a URL to a buffer using Node's built-in `http` module.
- * Used for DigiCamControl live.jpg polling on Windows.
- */
-function httpGetBuffer(url: string, timeoutMs = 3000): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const req = http.get(url, (res) => {
-      const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer) => chunks.push(chunk))
-      res.on('end', () => resolve(Buffer.concat(chunks)))
-      res.on('error', reject)
-    })
-    req.setTimeout(timeoutMs, () => {
-      req.destroy()
-      reject(new Error('HTTP timeout'))
-    })
-    req.on('error', reject)
-  })
-}
-
-/**
- * Perform a fire-and-forget HTTP GET to DigiCamControl.
- * Returns parsed JSON or throws.
- */
-function dccGet(path: string): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const url = `http://localhost:5513${path}`
-    const req = http.get(url, (res) => {
-      let data = ''
-      res.on('data', (chunk: string) => (data += chunk))
-      res.on('end', () => {
-        try {
-          resolve(JSON.parse(data))
-        } catch {
-          resolve(data) // might be plain text
-        }
-      })
-      res.on('error', reject)
-    })
-    req.setTimeout(5000, () => {
-      req.destroy()
-      reject(new Error('DCC timeout'))
-    })
-    req.on('error', reject)
-  })
-}
-
-// ---------------------------------------------------------------------------
-// DigiCamControl adapter (Windows)
-// ---------------------------------------------------------------------------
-
-/** Communicates with the DigiCamControl HTTP API running on localhost:5513. */
-class DigiCamControlAdapter {
-  private liveviewTimer: NodeJS.Timeout | null = null
-  private frameCallback: ((jpeg: Buffer) => void) | null = null
-
-  async detect(): Promise<{ connected: boolean; model: string }> {
-    log.info('[DCC] Detecting camera via DigiCamControl HTTP API...')
-    try {
-      const data = await dccGet('/camera1/')
-      log.info('[DCC] Raw detect response:', JSON.stringify(data))
-      const connected = data?.IsConnected === true || data?.IsConnected === 'true'
-      const model = data?.Name || data?.DeviceName || ''
-      if (connected) {
-        log.ok(`[DCC] Camera detected: ${model}`)
-      } else {
-        log.warn('[DCC] No camera connected (IsConnected=false or missing)')
-      }
-      return { connected, model }
-    } catch (err: any) {
-      log.error('[DCC] detect() failed:', err.message)
-      return { connected: false, model: '' }
-    }
-  }
-
-  startLiveview(onFrame: (jpeg: Buffer) => void): void {
-    if (this.liveviewTimer) {
-      log.warn('[DCC] startLiveview() called but already active — ignoring')
-      return
-    }
-    log.info('[DCC] Starting liveview polling at ~15 FPS from http://localhost:5513/liveview.jpg')
-    this.frameCallback = onFrame
-    let frameCount = 0
-    let missCount = 0
-    // Poll at ~15 FPS
-    const INTERVAL_MS = 67
-    const poll = async () => {
-      try {
-        const buf = await httpGetBuffer('http://localhost:5513/liveview.jpg', 2000)
-        if (buf.length > 0 && this.frameCallback) {
-          frameCount++
-          if (frameCount === 1) log.ok(`[DCC] First liveview frame received (${buf.length} bytes)`)
-          if (frameCount % 150 === 0) log.frame(`[DCC] Liveview running — ${frameCount} frames delivered`)
-          this.frameCallback(buf)
-        } else {
-          log.warn(`[DCC] poll() returned empty buffer (${buf.length} bytes)`)
-        }
-      } catch (err: any) {
-        missCount++
-        if (missCount === 1 || missCount % 30 === 0) {
-          log.warn(`[DCC] Frame miss #${missCount}: ${err.message}`)
-        }
-      }
-    }
-    // Start immediately then repeat
-    void poll()
-    this.liveviewTimer = setInterval(poll, INTERVAL_MS)
-    log.ok('[DCC] Liveview poll timer started')
-  }
-
-  stopLiveview(): void {
-    if (this.liveviewTimer) {
-      log.info('[DCC] Stopping liveview poll timer')
-      clearInterval(this.liveviewTimer)
-      this.liveviewTimer = null
-    } else {
-      log.warn('[DCC] stopLiveview() called but timer was not running')
-    }
-    this.frameCallback = null
-    log.ok('[DCC] Liveview stopped')
-  }
-
-  async capture(targetPath: string): Promise<CaptureResult> {
-    try {
-      // capturenoaf = capture without re-triggering autofocus
-      await dccGet('/camera1/capturenoaf')
-      // DigiCamControl saves to its configured folder; we wait for the file
-      // to appear or fall back to the most recent file in the download dir.
-      // Give the camera up to 15 s to transfer the file.
-      const deadline = Date.now() + 15000
-      while (Date.now() < deadline) {
-        if (fs.existsSync(targetPath)) {
-          return { success: true, path: targetPath }
-        }
-        await new Promise((r) => setTimeout(r, 500))
-      }
-      return { success: false, error: 'Capture timeout — file not found' }
-    } catch (err: any) {
-      return { success: false, error: err.message }
-    }
-  }
-
-  isLiveviewActive(): boolean {
-    return this.liveviewTimer !== null
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -759,6 +648,12 @@ class Gphoto2LiveviewStream {
       })
       det.on('error', () => setTimeout(onDone, 500))
     }
+    // macOS-only: evict PTPCamera/ptpcamerad via launchd. On Windows/Linux
+    // there is no PTP daemon race — go straight to re-detect.
+    if (process.platform !== 'darwin') {
+      detect()
+      return
+    }
     const UID = `gui/$(id -u)`
     const proc = spawn('bash', [
       '-c',
@@ -860,9 +755,7 @@ export class DslrManager {
   private capturing = false
   private liveviewActive = false
 
-  // Windows backend
-  private dcc: DigiCamControlAdapter | null = null
-  // macOS backend
+  // Liveview backend (all platforms)
   private gphoto2Stream: Gphoto2LiveviewStream | null = null
 
   /**
@@ -887,7 +780,7 @@ export class DslrManager {
 
   public async snapshotOriginalSettings(): Promise<void> {
     return this.enqueue(async () => {
-      if (this.isWindows || !this.connected || Object.keys(this.originalCameraSettings).length > 0) return
+      if (!this.connected || Object.keys(this.originalCameraSettings).length > 0) return
 
       log.info('[DslrManager] Taking fast snapshot of original camera settings using --list-all-config...')
       const portArgs = this.selectedPort ? [`--port=${this.selectedPort}`] : []
@@ -952,7 +845,7 @@ export class DslrManager {
 
   public async restoreOriginalSettings(): Promise<void> {
     return this.enqueue(async () => {
-      if (this.isWindows || !this.connected) return
+      if (!this.connected) return
       
       // Filter out irrelevant keys just to be absolutely safe against polluted memory/cache
       const settingsToRestore: Record<string, string> = {}
@@ -990,7 +883,7 @@ export class DslrManager {
   }
 
   private async forceSingleShot(): Promise<void> {
-    if (this.isWindows || !this.connected) return
+    if (!this.connected) return
     const portArgs = this.selectedPort ? [`--port=${this.selectedPort}`] : []
     const res = await this.execGphoto2(['--set-config', '/main/capturesettings/capturemode=Single Shot', ...portArgs], 5000)
     if (res.code === 0) log.ok('[DslrManager] Sony drive mode set to Single Shot for the active session')
@@ -1041,8 +934,9 @@ export class DslrManager {
   // Reference to the main window for pushing events
   private mainWindow: BrowserWindow | null = null
 
-  private get isWindows(): boolean {
-    return process.platform === 'win32'
+  /** True when the gphoto2 backend is usable on this machine. */
+  private get useGphoto2(): boolean {
+    return process.platform !== 'win32' || gphoto2BinExists()
   }
 
   /** Attach main window reference so DslrManager can push IPC events. */
@@ -1073,9 +967,6 @@ export class DslrManager {
   async detect(skipConfigFetch = false): Promise<{ connected: boolean; model: string; cameras: { model: string, port: string }[] }> {
     return this.enqueue(async () => {
       log.info(`[DslrManager] detect() called (platform=${process.platform})`)
-      if (this.isWindows) {
-        return this.detectWindows()
-      }
       const res = await this.detectGphoto2()
       return res
     })
@@ -1083,7 +974,7 @@ export class DslrManager {
 
   public async fetchConfigChoices(force = false): Promise<void> {
     return this.enqueue(async () => {
-      if (this.isWindows || !this.connected) return
+      if (!this.connected) return
       // If already cached and not forced, skip
       if (!force && this.configChoices['iso'] && this.configChoices['iso'].length > 1) {
         return
@@ -1122,7 +1013,7 @@ export class DslrManager {
   async getHardwareSettings(): Promise<{ iso: string, shutterspeed: string, aperture: string, whitebalance: string }> {
     return this.enqueue(async () => {
       const hw = { iso: 'auto', shutterspeed: 'auto', aperture: 'auto', whitebalance: 'auto' }
-      if (this.isWindows || !this.connected) return hw
+      if (!this.connected) return hw
       
       const isSony = this.cameraModel.toLowerCase().includes('sony') || this.cameraModel.toLowerCase().includes('alpha')
       const keys = isSony
@@ -1164,7 +1055,6 @@ export class DslrManager {
    *   is known to have changed (e.g. after killing an MJPEG stream).
    */
   private async _ensureUsbAccess(force = false): Promise<void> {
-    if (this.isWindows) return
     const now = Date.now()
     if (!force && (now - this._lastPtpKill < DslrManager.PTP_KILL_COOLDOWN)) {
       log.info(`[DslrManager] PTP kill cooldown active (${now - this._lastPtpKill}ms ago) — skipping`)
@@ -1173,9 +1063,7 @@ export class DslrManager {
     await killPtpDaemon()
     // Re-detect so the port is refreshed (USB state may have changed after
     // PTPCamera eviction or MJPEG process death).
-    if (!this.isWindows) {
-      await this.detectGphoto2()
-    }
+    await this.detectGphoto2()
     this._lastPtpKill = now
   }
 
@@ -1203,7 +1091,7 @@ export class DslrManager {
 
   async applyExposure(iso: string, shutterspeed: string, aperture: string, whitebalance?: string, whiteBalanceKelvin?: number) {
     return this.enqueue(async () => {
-      if (this.isWindows || !this.connected) return
+      if (!this.connected) return
 
       const wbValue = whitebalance === 'Custom' ? 'Color Temperature' : whitebalance
       log.info(`[DslrManager] Applying exposure settings to camera: iso=${iso}, shutter=${shutterspeed}, aperture=${aperture}, whitebalance=${wbValue || 'unchanged'}${whiteBalanceKelvin !== undefined ? `, kelvin=${whiteBalanceKelvin}` : ''}`)
@@ -1297,20 +1185,10 @@ export class DslrManager {
 
   async applyAutoExposure(): Promise<void> {
     return this.enqueue(async () => {
-      if (this.isWindows || !this.connected) return
+      if (!this.connected) return
       log.info('[DslrManager] Resetting exposure to auto for live preview')
       await this._applyConfigAuto()
     })
-  }
-
-  private async detectWindows(): Promise<{ connected: boolean; model: string; cameras: { model: string, port: string }[] }> {
-    if (!this.dcc) this.dcc = new DigiCamControlAdapter()
-    const { connected, model } = await this.dcc.detect()
-    this.connected = connected
-    this.cameraModel = model
-    this.cameras = connected ? [{ model, port: 'default' }] : []
-    log.info(`[DslrManager] detectWindows() result: connected=${connected}, model="${model}"`)
-    return { connected, model, cameras: this.cameras }
   }
 
   private detectGphoto2(): Promise<{ connected: boolean; model: string; cameras: { model: string, port: string }[] }> {
@@ -1431,10 +1309,8 @@ export class DslrManager {
     // that when startLiveview is called immediately after applyExposure (common
     // in the startup path), the redundant PTP kill + detect cycle is skipped.
     // The Gphoto2LiveviewStream has its own PTP racing mechanism as a fallback.
-    if (!this.isWindows) {
-      log.info('[DslrManager] macOS: ensuring USB access before liveview...')
-      await this._ensureUsbAccess(false)
-    }
+    log.info('[DslrManager] Ensuring USB access before liveview...')
+    await this._ensureUsbAccess(false)
 
     if (this.cameraModel.toLowerCase().includes('sony') || this.cameraModel.toLowerCase().includes('alpha')) {
       await this.forceSingleShot()
@@ -1442,19 +1318,10 @@ export class DslrManager {
 
     this.liveviewActive = true
 
-    let firstFrameOk: boolean
-
-    if (this.isWindows) {
-      log.info('[DslrManager] Using DigiCamControl backend (Windows)')
-      if (!this.dcc) this.dcc = new DigiCamControlAdapter()
-      this.dcc.startLiveview(onFrame)
-      firstFrameOk = true
-    } else {
-      log.info(`[DslrManager] Using gphoto2 backend — mode=${liveviewMode}`)
-      this.gphoto2Stream = new Gphoto2LiveviewStream(onFrame, this.selectedPort, this.cameraModel)
-      const forcePolling = liveviewMode === 'polling'
-      firstFrameOk = await this.gphoto2Stream.start(15000, 15000, forcePolling)
-    }
+    log.info(`[DslrManager] Using gphoto2 backend — mode=${liveviewMode}`)
+    this.gphoto2Stream = new Gphoto2LiveviewStream(onFrame, this.selectedPort, this.cameraModel)
+    const forcePolling = liveviewMode === 'polling'
+    const firstFrameOk = await this.gphoto2Stream.start(15000, 15000, forcePolling)
 
     if (!firstFrameOk) {
       log.error('[DslrManager] Liveview failed — no frames received. Check USB cable.')
@@ -1484,9 +1351,7 @@ export class DslrManager {
       this.stopDisconnectPoll()
     }
 
-    if (this.isWindows) {
-      this.dcc?.stopLiveview()
-    } else {
+    {
       // CRITICAL: await the stream stop so the USB interface is fully released
       // before we issue the next gphoto2 command (viewfinder=0 or capture).
       // stop() uses SIGKILL and waits for the process to exit + 300 ms settle.
@@ -1566,7 +1431,7 @@ export class DslrManager {
       // Sony has a 6-second blocking timeout that delays the shutter without benefit.
       const isSony = this.cameraModel.toLowerCase().includes('sony') || this.cameraModel.toLowerCase().includes('alpha')
       const isCanon = this.cameraModel.toLowerCase().includes('canon')
-      if (!this.isWindows && this.connected && isCanon && !isSony) {
+      if (this.connected && isCanon && !isSony) {
         log.info('[DslrManager] prepCapture() — triggering autofocus (Canon phase-detect, mirror down)...')
         const portArgs = this.selectedPort ? [`--port=${this.selectedPort}`] : []
         const afRes = await this.execGphoto2(['--set-config', '/main/actions/autofocusdrive=1', ...portArgs], 6000)
@@ -1626,13 +1491,8 @@ export class DslrManager {
       this.capturing = true
       let result: CaptureResult
 
-      if (this.isWindows) {
-        log.info('[DslrManager] Triggering capture via DigiCamControl...')
-        result = await this.captureWindows(options?.targetPath)
-      } else {
-        log.info(`[DslrManager] ⏱ Triggering gphoto2 capture at t+${Date.now() - t0} ms from capture() start`)
-        result = await this.captureGphoto2(options)
-      }
+      log.info(`[DslrManager] ⏱ Triggering gphoto2 capture at t+${Date.now() - t0} ms from capture() start`)
+      result = await this.captureGphoto2(options)
 
       this.capturing = false
       if (result.success) {
@@ -1710,8 +1570,16 @@ export class DslrManager {
     }
     this._childProcs.clear()
 
-    // Final sweep: any gphoto2 we may have missed (e.g. from Gphoto2LiveviewStream internals)
-    if (process.platform !== 'win32') {
+    // Final sweep: any gphoto2 we may have missed (e.g. from Gphoto2LiveviewStream internals).
+    // On Windows, taskkill any stray gphoto2.exe the same way pkill does on Unix.
+    if (process.platform === 'win32') {
+      try {
+        require('child_process').execSync(
+          'taskkill /F /IM gphoto2.exe 2>nul & exit /b 0',
+          { stdio: 'ignore' }
+        )
+      } catch {}
+    } else {
       try {
         require('child_process').execSync(
           'pkill -9 -f gphoto2 2>/dev/null; exit 0',
@@ -1865,11 +1733,6 @@ export class DslrManager {
     })
   }
 
-  private async captureWindows(targetPath?: string): Promise<CaptureResult> {
-    if (!this.dcc) this.dcc = new DigiCamControlAdapter()
-    const filePath = targetPath || path.join(tempDir(), `booth_${Date.now()}.jpg`)
-    return this.dcc.capture(filePath)
-  }
 
   /**
    * Best-effort camera reset after a failed capture:
@@ -1882,7 +1745,7 @@ export class DslrManager {
     log.warn('[DslrManager] resetCameraAfterFailure() — attempting to drop mirror and reset state')
     this.capturing = false
 
-    if (this.isWindows || !this.connected) return
+    if (!this.connected) return
 
     try {
       require('child_process').execSync('pkill -9 -f PTPCamera 2>/dev/null; pkill -9 -f ptpcamerad 2>/dev/null; pkill -9 -f imagecaptured 2>/dev/null; pkill -9 -f gphoto2 2>/dev/null')
@@ -1979,7 +1842,7 @@ export class DslrManager {
 
   /** Set the camera focus mode: 'auto' (AF) or 'manual' (MF). */
   async setFocusMode(mode: 'auto' | 'manual'): Promise<{ success: boolean; error?: string }> {
-    if (this.isWindows || !this.connected) {
+    if (!this.connected) {
       return { success: false, error: 'Focus mode change not supported on this platform' }
     }
     log.info(`[DslrManager] setFocusMode(${mode})`)
@@ -2041,7 +1904,7 @@ export class DslrManager {
 
   /** Trigger autofocus. Stops liveview, runs AF, then restarts liveview. */
   async triggerAutofocus(): Promise<{ success: boolean; error?: string }> {
-    if (this.isWindows || !this.connected) {
+    if (!this.connected) {
       return { success: false, error: 'Autofocus not supported on this platform' }
     }
     log.info('[DslrManager] triggerAutofocus()')
@@ -2093,7 +1956,7 @@ export class DslrManager {
 
   /** Step focus toward the camera (near). Stops/restarts liveview. */
   async triggerFocusNear(): Promise<{ success: boolean; error?: string }> {
-    if (this.isWindows || !this.connected) {
+    if (!this.connected) {
       return { success: false, error: 'Manual focus not supported on this platform' }
     }
     log.info('[DslrManager] triggerFocusNear()')
@@ -2145,7 +2008,7 @@ export class DslrManager {
 
   /** Step focus away from the camera (far). Stops/restarts liveview. */
   async triggerFocusFar(): Promise<{ success: boolean; error?: string }> {
-    if (this.isWindows || !this.connected) {
+    if (!this.connected) {
       return { success: false, error: 'Manual focus not supported on this platform' }
     }
     log.info('[DslrManager] triggerFocusFar()')

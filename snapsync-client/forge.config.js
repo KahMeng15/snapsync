@@ -2,8 +2,8 @@ const { execSync } = require('child_process')
 const path = require('path')
 const fs = require('fs')
 
-const dccPath = path.join(__dirname, 'digiCamControl')
-const extraResource = fs.existsSync(dccPath) ? ['./digiCamControl'] : []
+const gphoto2WinPath = path.join(__dirname, 'vendor', 'gphoto2-win')
+const extraResource = fs.existsSync(gphoto2WinPath) ? ['./vendor/gphoto2-win'] : []
 
 module.exports = {
   packagerConfig: {

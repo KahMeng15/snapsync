@@ -13,7 +13,7 @@ SnapSync provides professional, tethered camera capture alongside a zero-configu
 | **Image Resolution** | Typically 720p to 1080p | Full sensor resolution (24–60+ Megapixels) |
 | **Optics & Lighting** | Fixed lens, digital exposure | Interchangeable lenses, optical bokeh, studio strobes & flashes |
 | **Exposure Control** | Software auto-gain | Hardware ISO, Shutter Speed, Aperture, White Balance Kelvin |
-| **Supported Backends** | HTML5 `getUserMedia` | macOS/Linux: `gphoto2` &bull; Windows: `DigiCamControl` |
+| **Supported Backends** | HTML5 `getUserMedia` | All platforms: `gphoto2` (Windows requires WinUSB driver via Zadig) |
 
 ---
 
@@ -29,7 +29,7 @@ SnapSync provides professional, tethered camera capture alongside a zero-configu
 | **Sony** | A7R II / A7 III / A7 IV | macOS, Windows, Linux | PC Remote (MTP-NFS) | Requires setting *Still Img Save Dest* to PC+Camera. |
 | **Nikon** | D750 / D850 / Z6 / Z7 | macOS, Windows, Linux | PTP / MTP | Full exposure and liveview support. |
 
-*SnapSync works with any camera supported by [libgphoto2](https://gphoto.org/proj/libgphoto2/support.php) or [DigiCamControl](http://digicamcontrol.com/cameras).*
+*SnapSync works with any camera supported by [libgphoto2](https://gphoto.org/proj/libgphoto2/support.php).*
 
 ---
 
@@ -74,15 +74,12 @@ SnapSync on macOS communicates with tethered cameras via the open-source `gphoto
 
 ### 3.2 Windows Setup
 
-On Windows, SnapSync integrates with **DigiCamControl** over a local HTTP loopback interface (`http://localhost:5513`).
+On Windows, SnapSync uses the same `gphoto2` backend as macOS via a bundled Windows build of gphoto2.
 
-1. **Bundled Out-of-the-Box:** When building the production Windows installer (`npm run make`), DigiCamControl is bundled into the distribution package. When the booth starts, the client automatically launches `CameraControl.exe /minimized` in the background.
-2. **Development / Manual Setup:**
-   - Download and install [DigiCamControl](http://digicamcontrol.com/download).
-   - In DigiCamControl **Settings > Web Server**, ensure the HTTP server is enabled on port **5513** (default).
-   - Connect your camera via USB. DigiCamControl will detect the camera model.
-
----
+1. **Bundled Out-of-the-Box:** When building the production Windows installer (`npm run make`), a gphoto2 Windows build is bundled from `snapsync-client/vendor/gphoto2-win/` into the package.
+2. **One-Time USB Driver (Zadig):** Windows does not grant USB devices to libusb by default. On the booth machine, connect the camera, run [Zadig](https://zadig.akeo.ie), select the camera's USB interface, and install the **WinUSB** driver. This binding persists per USB port.
+   > ⚠️ After this, Windows' own Camera / Photos apps will no longer see the camera on that port — expected for a dedicated booth PC.
+3. **Verify:** run `vendor\gphoto2-win\gphoto2.exe --auto-detect` — the camera model and a `usb:` port should be listed.
 
 ## 4. Camera Body Hardware Checklist
 
@@ -115,7 +112,7 @@ Idle State
   │
   ├──► Live Viewfinder Stream (~15 FPS)
   │      macOS: gphoto2 --capture-preview → JPEG → Base64 IPC → Renderer <img>
-  │      Windows: HTTP GET localhost:5513/liveview.jpg → Base64 IPC → Renderer <img>
+  │      Windows: gphoto2 --capture-preview / --capture-movie → Base64 IPC → Renderer <img>
   │
 Capture Trigger (Countdown reaches 0)
   │
@@ -124,7 +121,7 @@ Capture Trigger (Countdown reaches 0)
   ├── 3. Main process pauses liveview loop
   ├── 4. Hardware Shutter Fire:
   │      macOS: gphoto2 --capture-image-and-download --keep
-  │      Windows: HTTP GET localhost:5513/camera1/capturenoaf
+  │      Windows: gphoto2 --capture-image-and-download --keep
   ├── 5. High-resolution JPEG downloaded to OS temp folder
   ├── 6. Main process sends file path to renderer
   ├── 7. Renderer triggers flash overlay & post-capture review
@@ -167,6 +164,8 @@ Operators can adjust camera settings directly from the Booth Settings dialog (`C
 - Lens cap is attached, or camera exposure is severely underexposed.
 - PTP daemon seized the camera right before liveview initialization. Run `./fix-camera-daemons.sh` and click **Scan for Camera** in Settings.
 
-### Windows: DigiCamControl API Not Responding
-- Verify `CameraControl.exe` is running in the Windows Task Manager.
-- Open `http://localhost:5513/camera1/` in your browser. If it doesn't respond, restart DigiCamControl and check firewall settings.
+### Windows: Camera Not Detected
+1. Run `vendor\gphoto2-win\gphoto2.exe --auto-detect`. If it errors or lists nothing:
+2. Confirm the WinUSB binding — reopen Zadig and check the camera interface shows `WinUSB` (not the original driver).
+3. Try a different USB port (each port has its own driver binding) and re-run Zadig on it.
+4. Re-seat the cable; avoid unpowered USB hubs.
