@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@picocss/pico": "^2.1.1",
-    "axios": "^1.21.0",
+    "axios": "^1.22.0",
     "better-sqlite3": "^9.4.3",
     "electron-squirrel-startup": "^1.0.0",
     "qrcode": "^1.5.4",
