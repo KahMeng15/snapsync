@@ -96,7 +96,8 @@ router.get('/frames/:frameId/image', boothAuthMiddleware, async (req: Request, r
     
     const framePath = path.join(config.eventFrames(eventId), frameId, 'frame.png')
     const resolvedPath = path.resolve(framePath)
-    if (!resolvedPath.startsWith(path.resolve(config.eventFrames(eventId)))) {
+    const resolvedFramesDir = path.resolve(config.eventFrames(eventId))
+    if (resolvedPath !== resolvedFramesDir && !resolvedPath.startsWith(resolvedFramesDir + path.sep)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
     

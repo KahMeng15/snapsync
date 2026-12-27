@@ -1482,12 +1482,11 @@ router.get('/photos', async (req: Request, res: Response) => {
 
 router.delete('/photos/:id', async (req: Request, res: Response) => {
   try {
-    const photoPath = path.join(config.storage.photos, req.params.id)
-    const resolvedPath = path.resolve(photoPath)
-    if (!resolvedPath.startsWith(path.resolve(config.storage.photos))) {
+    if (!isSafeSegment(req.params.id)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
-    await fs.unlink(resolvedPath)
+    const photoPath = resolveSafePath(config.storage.photos, req.params.id)
+    await fs.unlink(photoPath)
     logger.info(`Photo deleted: ${req.params.id}`)
     res.json({ success: true })
   } catch (error: any) {
@@ -1499,11 +1498,10 @@ router.delete('/photos/:id', async (req: Request, res: Response) => {
 router.get('/photos/:id/download', async (req: Request, res: Response) => {
   try {
     const filename = req.params.id
-    const filePath = path.join(config.storage.photos, filename)
-    const resolvedPath = path.resolve(filePath)
-    if (!resolvedPath.startsWith(path.resolve(config.storage.photos))) {
+    if (!isSafeSegment(filename)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
+    const filePath = resolveSafePath(config.storage.photos, filename)
     if (!filename.endsWith('.webp')) {
       return res.status(400).json({ error: 'Only WebP photos can be downloaded as JPEG' })
     }

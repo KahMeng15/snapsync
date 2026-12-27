@@ -486,12 +486,12 @@ router.get('/:token/photo/:filename', async (req: Request, res: Response) => {
       }
     }
 
-    const filePath = path.join(baseDir, targetFilename)
-    const resolvedPath = path.resolve(filePath)
-
-    if (!resolvedPath.startsWith(path.resolve(baseDir))) {
+    const resolvedBaseDir = path.resolve(baseDir)
+    const resolvedPath = path.resolve(path.join(baseDir, targetFilename))
+    if (resolvedPath !== resolvedBaseDir && !resolvedPath.startsWith(resolvedBaseDir + path.sep)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
+    const filePath = resolvedPath
 
     const download = req.query.download !== undefined
 
