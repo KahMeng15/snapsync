@@ -75,9 +75,10 @@
     "proxy-addr": "^2.0.8",
     "brace-expansion": "^5.0.12",
     "file-stream-rotator": "^1.0.0",
-    "minimatch": "^11.0.5",
+    "minimatch": "^11.0.28",
     "source-map-js": "^1.2.2",
     "engine.io": "^6.6.11",
-    "qs": "^6.17.1"
+    "qs": "^6.17.1",
+    "ws": "^8.23.4"
   }
 }
