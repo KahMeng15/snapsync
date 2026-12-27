@@ -57,6 +57,8 @@ export declare function updateEventById(id: string, name: string, date: string, 
     status?: string;
 }): void;
 export declare function updateEventStatus(id: string, status: string): void;
+export declare function getPrintSettingsRaw(id: string): string | null;
+export declare function updatePrintSettingsRaw(id: string, json: string): void;
 export declare function updateEventSettingsById(id: string, settings: {
     photoCount: number;
     countdown: number;

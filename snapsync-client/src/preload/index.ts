@@ -185,6 +185,34 @@ contextBridge.exposeInMainWorld('snapsync', {
   setScreenMode: (mode: 'fullscreen' | 'windowed-fullscreen' | 'windowed') => ipcRenderer.invoke('set-screen-mode', mode),
   closeApp: () => ipcRenderer.invoke('close-app'),
 
+  // ------------------------------------------------------------------
+  // Printing
+  // ------------------------------------------------------------------
+
+  listPrinters: () => ipcRenderer.invoke('list-printers'),
+  printPhotos: (payload: {
+    images: { imagePath: string; sessionId: string; frameName?: string }[]
+    presetId?: string
+    copies?: number
+    paperSize?: string
+  }) => ipcRenderer.invoke('print-photos', payload),
+  printPause: () => ipcRenderer.invoke('print-pause'),
+  printResume: () => ipcRenderer.invoke('print-resume'),
+  getPrintQueue: () => ipcRenderer.invoke('print-queue'),
+  getPrintQueueDepth: () => ipcRenderer.invoke('print-queue-depth'),
+  printClearCompleted: () => ipcRenderer.invoke('print-clear-completed'),
+  printRemoveJob: (id: string) => ipcRenderer.invoke('print-remove-job', id),
+  printTest: () => ipcRenderer.invoke('print-test'),
+  syncFrames: () => ipcRenderer.invoke('frames-sync'),
+  listCachedFrames: () => ipcRenderer.invoke('frames-list'),
+  getFrameImage: (frameId: string) => ipcRenderer.invoke('frame-image', frameId),
+  writeTempImage: (data: Uint8Array, filename: string) => ipcRenderer.invoke('write-temp-image', data, filename),
+
+  /** Print job status updates pushed from the main-process print service. */
+  onPrintStatus: (callback: (data: { jobId: string; sessionId?: string; status: string; error?: string; queueDepth?: number }) => void) => {
+    ipcRenderer.on('print-status', (_event, data) => callback(data))
+  },
+
   getLogs: () => ipcRenderer.invoke('get-logs'),
   openLogFolder: () => ipcRenderer.invoke('open-log-folder'),
   clearLogs: () => ipcRenderer.invoke('clear-logs'),

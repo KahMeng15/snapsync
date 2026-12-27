@@ -293,6 +293,10 @@ io.on('connection', (socket) => {
       forwardToBooth(eventId, { type: 'request-config' })
     })
 
+    socket.on('request-booth-printers', (eventId: string) => {
+      forwardToBooth(eventId, { type: 'request-printers' })
+    })
+
     socket.on('update-booth-config', (data: { eventId: string, config: any }) => {
       forwardToBooth(data.eventId, { type: 'update-config', config: data.config })
     })
@@ -379,6 +383,21 @@ io.on('connection', (socket) => {
 
     socket.on('booth-hide-qr', (data: { eventId: string }) => {
       forwardToBooth(data.eventId, { type: 'hide-qr' })
+    })
+
+    // Print commands: operator dashboard → booth
+    socket.on('booth-print-photos', (data: { eventId: string; sessionIds: string[]; presetId?: string; copies?: number }) => {
+      if (!Array.isArray(data.sessionIds) || data.sessionIds.length === 0 || data.sessionIds.length > 10) return
+      forwardToBooth(data.eventId, {
+        type: 'print-photos',
+        sessionIds: data.sessionIds.filter((s: any) => typeof s === 'string' && /^[a-zA-Z0-9_-]+$/.test(s)).slice(0, 10),
+        presetId: typeof data.presetId === 'string' ? data.presetId : undefined,
+        copies: typeof data.copies === 'number' && data.copies >= 1 && data.copies <= 20 ? Math.round(data.copies) : undefined,
+      })
+    })
+
+    socket.on('booth-print-pause', (data: { eventId: string; paused: boolean }) => {
+      forwardToBooth(data.eventId, { type: 'print-pause', paused: !!data.paused })
     })
 
     socket.on('request-preview', async (data: { eventId: string }) => {
@@ -537,6 +556,15 @@ io.on('connection', (socket) => {
       }
     })
 
+    socket.on('booth-printers', (data: { printers: string[] }) => {
+      const subs = operatorSubscriptions.get(eventId)
+      if (subs) {
+        for (const sid of subs) {
+          io.to(sid).emit('booth-printers', { eventId, printers: Array.isArray(data?.printers) ? data.printers : [] })
+        }
+      }
+    })
+
     socket.on('booth-error', (data: { errorId: string; message: string; type: string }) => {
       const subs = operatorSubscriptions.get(eventId)
       if (subs) {
@@ -562,6 +590,16 @@ io.on('connection', (socket) => {
       if (subs) {
         for (const sid of subs) {
           io.to(sid).emit('queue-update', { ...data, eventId })
+        }
+      }
+    })
+
+    // Booth → operator relay: print job status updates
+    socket.on('print-status', (data: any) => {
+      const subs = operatorSubscriptions.get(eventId)
+      if (subs) {
+        for (const sid of subs) {
+          io.to(sid).emit('print-status', { ...data, eventId })
         }
       }
     })

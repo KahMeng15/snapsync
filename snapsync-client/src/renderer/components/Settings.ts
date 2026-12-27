@@ -175,6 +175,12 @@ export class Settings {
           const liveConfig = await window.snapsync?.getSettings() || this.settings
           boothSocket.emit('booth-config', liveConfig)
         }
+      } else if (cmd.type === 'request-printers') {
+        window.snapsync?.listPrinters().then((printers) => {
+          if (boothSocket?.connected) {
+            boothSocket.emit('booth-printers', { printers: printers.map((p: any) => p.name) })
+          }
+        }).catch(() => {})
       } else if (cmd.type === 'update-config') {
         if (cmd.config) {
           console.log('[booth] Applying remote config update:', cmd.config)
@@ -708,6 +714,8 @@ export class Settings {
 
     col3.appendChild(liveviewBox)
 
+    col3.appendChild(this.createPrintSection())
+
     this.grid.appendChild(col1)
     this.grid.appendChild(this.col2)
     this.grid.appendChild(col3)
@@ -715,6 +723,179 @@ export class Settings {
 
     this.overlay.appendChild(this.panel)
     container.appendChild(this.overlay)
+  }
+
+  private createPrintSection(): HTMLDivElement {
+    const ps: any = (this.settings as any).printSettings || {}
+
+    const section = document.createElement('div')
+    const title = document.createElement('h3')
+    title.textContent = 'Printing'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;'
+    section.appendChild(title)
+
+    const box = document.createElement('div')
+    box.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+
+    const mkToggleRow = (label: string, value: boolean, onChange: (on: boolean) => void, altBg: boolean) => {
+      const row = document.createElement('div')
+      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? '#111' : '#191919'}; align-items: center; justify-content: space-between; border-top: 1px solid #252525;`
+      const lbl = document.createElement('label')
+      lbl.textContent = label
+      lbl.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; cursor: pointer;'
+      row.appendChild(lbl)
+      const track = document.createElement('div')
+      const thumb = document.createElement('div')
+      const apply = (on: boolean) => {
+        track.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
+        thumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+      }
+      apply(value)
+      track.appendChild(thumb)
+      const toggle = () => { onChange(!value); apply(!value); this.markDirty() }
+      track.addEventListener('click', toggle)
+      lbl.addEventListener('click', toggle)
+      row.appendChild(track)
+      return row
+    }
+
+    const mkSelectRow = (label: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, altBg: boolean) => {
+      const row = document.createElement('div')
+      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? '#111' : '#191919'}; align-items: center; justify-content: space-between; border-top: 1px solid #252525;`
+      const lbl = document.createElement('label')
+      lbl.textContent = label
+      lbl.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+      row.appendChild(lbl)
+      const select = document.createElement('select')
+      select.style.cssText = 'padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px; background: #0f0f0f; color: #fff; font-size: 0.8125rem; outline: none; cursor: pointer; max-width: 55%;'
+      for (const opt of options) {
+        const el = document.createElement('option')
+        el.value = opt.value
+        el.textContent = opt.label
+        select.appendChild(el)
+      }
+      select.value = current
+      select.addEventListener('change', () => { onChange(select.value); this.markDirty() })
+      row.appendChild(select)
+      return row
+    }
+
+    // Enable printing
+    box.appendChild(mkToggleRow('Enable printing', !!ps.enabled, (on) => { ps.enabled = on }, false))
+
+    // Auto-print after upload
+    box.appendChild(mkToggleRow('Auto-print after upload', !!ps.autoPrint, (on) => { ps.autoPrint = on }, true))
+
+    // Printer selection
+    const printerRow = mkSelectRow('Printer', [{ value: '__default__', label: 'System default' }], ps.printerName || '__default__', (v) => {
+      ps.printerMode = v === '__default__' ? 'default' : 'named'
+      if (v !== '__default__') ps.printerName = v
+      else ps.printerName = undefined
+    }, false)
+    box.appendChild(printerRow)
+
+    // Copies
+    const copiesRow = document.createElement('div')
+    copiesRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    const copiesLabel = document.createElement('label')
+    copiesLabel.textContent = 'Copies'
+    copiesLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    copiesRow.appendChild(copiesLabel)
+    const copiesInput = document.createElement('input')
+    copiesInput.type = 'number'
+    copiesInput.min = '1'
+    copiesInput.max = '20'
+    copiesInput.value = String(ps.copies || 1)
+    copiesInput.style.cssText = 'width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px; background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600; outline: none; text-align: center; box-sizing: border-box;'
+    copiesInput.addEventListener('change', () => {
+      let val = parseInt(copiesInput.value, 10)
+      if (isNaN(val)) val = 1
+      val = Math.max(1, Math.min(20, val))
+      copiesInput.value = String(val)
+      ps.copies = val
+      this.markDirty()
+    })
+    this.numInputs.push(copiesInput)
+    copiesRow.appendChild(copiesInput)
+    box.appendChild(copiesRow)
+
+    // Color mode
+    box.appendChild(mkSelectRow('Color', [
+      { value: 'color', label: 'Color' },
+      { value: 'grayscale', label: 'Grayscale' }
+    ], ps.colorMode || 'color', (v) => { ps.colorMode = v }, true))
+
+    // Default layout preset
+    box.appendChild(mkSelectRow('Layout preset', [
+      { value: 'preset-4x6', label: '4×6 Photo' },
+      { value: 'preset-2x6', label: '2×6 Strip' },
+      { value: 'preset-a4', label: 'A4 Sheet' }
+    ], ps.defaultPresetId || 'preset-4x6', (v) => { ps.defaultPresetId = v }, false))
+
+    section.appendChild(box)
+
+    // Actions row: test print + frame sync
+    const actionsRow = document.createElement('div')
+    actionsRow.style.cssText = 'display: flex; gap: 0.5rem; margin-top: 0.5rem;'
+
+    const testBtn = document.createElement('button')
+    testBtn.textContent = 'Test Print'
+    testBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid #333; border-radius: 6px; background: #111; color: #ccc; font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
+    testBtn.addEventListener('click', async () => {
+      testBtn.disabled = true
+      testBtn.textContent = 'Printing...'
+      try {
+        await window.snapsync?.printTest()
+      } catch (e) {
+        console.error('Test print failed:', e)
+      }
+      testBtn.disabled = false
+      testBtn.textContent = 'Test Print'
+    })
+    actionsRow.appendChild(testBtn)
+
+    const syncBtn = document.createElement('button')
+    syncBtn.textContent = 'Sync Frames'
+    syncBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid #333; border-radius: 6px; background: #111; color: #ccc; font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
+    syncBtn.addEventListener('click', async () => {
+      syncBtn.disabled = true
+      syncBtn.textContent = 'Syncing...'
+      try {
+        const res = await window.snapsync?.syncFrames()
+        syncBtn.textContent = `${res?.frames?.length ?? 0} frames`
+      } catch (e) {
+        syncBtn.textContent = 'Sync failed'
+        console.error('Frame sync failed:', e)
+      }
+      setTimeout(() => { syncBtn.textContent = 'Sync Frames'; syncBtn.disabled = false }, 2000)
+    })
+    actionsRow.appendChild(syncBtn)
+    section.appendChild(actionsRow)
+
+    // Refresh printer list asynchronously
+    window.snapsync?.listPrinters().then((printers) => {
+      const select = printerRow.querySelector('select') as HTMLSelectElement
+      if (!select) return
+      const current = ps.printerName || '__default__'
+      select.innerHTML = ''
+      const defaultOpt = document.createElement('option')
+      defaultOpt.value = '__default__'
+      defaultOpt.textContent = 'System default'
+      select.appendChild(defaultOpt)
+      for (const p of printers) {
+        const el = document.createElement('option')
+        el.value = p.name
+        el.textContent = p.isDefault ? `${p.name} (default)` : p.name
+        select.appendChild(el)
+      }
+      select.value = current
+      if (select.value !== current) select.value = '__default__'
+    }).catch(() => {})
+
+    // Persist back into settings on every save
+    ;(this.settings as any).printSettings = ps
+
+    return section
   }
 
   private createQueueSection(): HTMLDivElement {

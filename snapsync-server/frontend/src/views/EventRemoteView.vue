@@ -9,6 +9,7 @@
         :booth-state="boothState"
         :upload-stats="uploadStats"
         :upload-queue="uploadQueue"
+        :print-events="printEvents"
         :send-message="sendMessage"
         :ws="ws"
         @retry="retryConnection"
@@ -40,6 +41,7 @@ const boothState = ref<any>({ state: 'idle' })
 // Also expose stats separately or via boothState, depending on how they arrive
 const uploadStats = ref<any>(null)
 const uploadQueue = ref<any>(null)
+const printEvents = ref<any[]>([])
 
 const { connect: connectWs, disconnect: disconnectWs, subscribe, ws, sendMessage } = useWebSocket()
 
@@ -98,6 +100,11 @@ onMounted(async () => {
       if (payload.eventId === eventId.value) {
         uploadQueue.value = payload.data
       }
+    })
+
+    socket.on('print-status', (payload) => {
+      if (payload.eventId !== eventId.value) return
+      printEvents.value = [payload, ...printEvents.value].slice(0, 20)
     })
   }
 })

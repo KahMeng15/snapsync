@@ -1,6 +1,10 @@
 import { BrowserWindow, ipcMain, app, nativeImage, shell } from 'electron'
 import { DslrManager, killPtpDaemon } from './gphoto2'
 import { OfflineQueue } from './offlineQueue'
+import { PrintQueue } from './printQueue'
+import { PrintService } from './printService'
+import { FrameCache } from './frameCache'
+import { listPrinters } from './printBackend'
 import { readFile, writeFile, readdir } from 'fs/promises'
 import path from 'path'
 import fs from 'fs'
@@ -64,6 +68,24 @@ const DEFAULT_SETTINGS = {
   devPacketLossPercent: 0,
   devServerErrorPercent: 0,
   devTimeoutPercent: 0,
+
+  // Printing
+  printSettings: {
+    enabled: false,
+    autoPrint: false,
+    printerMode: 'default',
+    printerName: undefined,
+    printerNameStrip: undefined,
+    copies: 1,
+    colorMode: 'color',
+    defaultPresetId: 'preset-4x6',
+    presetByPaperSize: {},
+    presets: [
+      { id: 'preset-4x6', name: '4x6 Photo', paperSize: '4x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
+      { id: 'preset-2x6', name: '2x6 Strip', paperSize: '2x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
+      { id: 'preset-a4', name: 'A4 Sheet', paperSize: 'A4', fit: 'contain', align: 'center', margins: { top: 10, right: 10, bottom: 10, left: 10 } },
+    ],
+  },
 }
 
 let _offlineQueue: OfflineQueue
@@ -694,6 +716,7 @@ export function initIpcHandlers(
     mirrorLivePreview?: boolean
     mirrorPostSessionPreview?: boolean
     disableShutterCue?: boolean
+    printSettings?: any
   }) => {
     try {
       const existing = getSettingsSync()
@@ -721,6 +744,7 @@ export function initIpcHandlers(
           dslrFocusMode: merged.dslrFocusMode,
           settingsPasscode: merged.settingsPasscode,
         }
+        if (merged.printSettings !== undefined) body.printSettings = merged.printSettings
         if (merged.otp) body.otp = merged.otp
         await fetch(`${syncUrl}/api/booth/settings`, {
           method: 'POST',
@@ -1179,4 +1203,138 @@ ipcMain.handle('set-screen-mode', async (event, mode: 'fullscreen' | 'windowed-f
 
 ipcMain.handle('close-app', () => {
   app.quit()
+})
+
+// ------------------------------------------------------------------
+// Printing
+// ------------------------------------------------------------------
+
+let _printService: PrintService | null = null
+let _frameCache: FrameCache | null = null
+
+export function initPrintSystem(
+  userDataPath: string,
+  onStatus: (update: any) => void
+): { printService: PrintService; frameCache: FrameCache } {
+  const printQueue = new PrintQueue(userDataPath)
+  _printService = new PrintService(printQueue)
+  _printService.onStatus(onStatus)
+  _printService.setSettings((getSettingsSync().printSettings as any) || {})
+  _frameCache = new FrameCache(userDataPath)
+  printQueue.cleanupOld(7)
+  return { printService: _printService, frameCache: _frameCache }
+}
+
+export function getPrintService(): PrintService | null { return _printService }
+
+ipcMain.handle('list-printers', async () => {
+  try { return await listPrinters() } catch (e: any) { return [] }
+})
+
+ipcMain.handle('print-photos', async (event, payload: {
+  images: { imagePath: string; sessionId: string; frameName?: string }[]
+  presetId?: string
+  copies?: number
+  paperSize?: string
+}) => {
+  if (!_printService) throw new Error('Print system not initialized')
+  const settings = getSettingsSync().printSettings || {}
+  const results: { sessionId: string; jobId?: string; error?: string }[] = []
+  for (const img of payload.images ?? []) {
+    try {
+      const jobId = _printService.enqueue({
+        sessionId: img.sessionId,
+        imagePath: img.imagePath,
+        frameName: img.frameName,
+        presetId: payload.presetId ?? settings.defaultPresetId,
+        paperSize: payload.paperSize ?? '4x6',
+        copies: payload.copies ?? settings.copies ?? 1,
+      })
+      results.push({ sessionId: img.sessionId, jobId })
+    } catch (e: any) {
+      results.push({ sessionId: img.sessionId, error: String(e?.message || e) })
+    }
+  }
+  return { results }
+})
+
+ipcMain.handle('print-pause', () => { _printService?.pause() })
+ipcMain.handle('print-resume', () => { _printService?.resume() })
+ipcMain.handle('print-queue', () => _printService?.getAllJobs(100) ?? [])
+ipcMain.handle('print-queue-depth', () => _printService?.getDepth() ?? 0)
+ipcMain.handle('print-clear-completed', () => _printService?.clearCompleted())
+ipcMain.handle('print-remove-job', (event, id: string) => _printService?.removeJob(id))
+
+ipcMain.handle('print-test', async () => {
+  // Render a 4x6 test page to temp and print it
+  if (!_printService) throw new Error('Print system not initialized')
+  const os = await import('os')
+  const testPath = path.join(os.default.tmpdir(), `snapsync-test-print-${Date.now()}.png`)
+  const { printImage } = await import('./printBackend')
+  const size = { width: 101.6, height: 152.4 } // 4x6 mm
+  // Simple SVG test page
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width * 15}" height="${size.height * 15}">
+    <rect width="100%" height="100%" fill="white"/>
+    <rect x="20" y="20" width="calc(100% - 40)" height="calc(100% - 40)" fill="none" stroke="black" stroke-width="4"/>
+    <text x="50%" y="48%" text-anchor="middle" font-size="60" fill="black">SnapSync Test Print</text>
+    <text x="50%" y="56%" text-anchor="middle" font-size="36" fill="gray">${new Date().toISOString()}</text>
+  </svg>`
+  // Render via sharp-like: use nativeImage? Simpler — write SVG and print directly (CUPS can't print SVG reliably on all drivers; convert via Electron offscreen)
+  const testWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
+  try {
+    await testWin.loadURL('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'))
+    await new Promise(r => setTimeout(r, 300))
+    const img = await testWin.webContents.capturePage()
+    fs.writeFileSync(testPath, img.toPNG())
+  } finally {
+    testWin.destroy()
+  }
+  const settings = getSettingsSync().printSettings || {}
+  await printImage({
+    imagePath: testPath,
+    printerName: settings.printerMode === 'named' ? settings.printerName : undefined,
+    paperSize: settings.defaultPresetId?.includes('2x6') ? '2x6' : '4x6',
+    fit: 'contain',
+    align: 'center',
+    margins: { top: 0, right: 0, bottom: 0, left: 0 },
+    copies: 1,
+    colorMode: settings.colorMode ?? 'color',
+  })
+  try { fs.unlinkSync(testPath) } catch {}
+  return { success: true }
+})
+
+ipcMain.handle('frames-sync', async () => {
+  if (!_frameCache) throw new Error('Frame cache not initialized')
+  const settings = getSettingsSync()
+  const serverUrl = (_serverUrl || settings.serverUrl || '').replace(/\/$/, '')
+  const otp = settings.otp
+  if (!serverUrl || !otp) throw new Error('Server URL and OTP required to sync frames')
+  const cached = await _frameCache.sync(serverUrl, otp, (global as any).fetch ?? fetch)
+  return { frames: cached }
+})
+
+ipcMain.handle('frames-list', () => {
+  if (!_frameCache) return []
+  return _frameCache.listCached()
+})
+
+ipcMain.handle('frame-image', (event, frameId: string) => {
+  if (!_frameCache) return null
+  if (!/^[a-zA-Z0-9_-]+$/.test(frameId)) return null
+  return _frameCache.readFrameImage(frameId)
+})
+
+// Save a renderer-composed (framed) image to a temp file the main process can print
+ipcMain.handle('write-temp-image', async (event, data: Uint8Array, filename: string) => {
+  try {
+    if (!/^[a-zA-Z0-9_.-]+$/.test(filename)) throw new Error('Invalid filename')
+    const tmpDir = app.getPath('temp')
+    const filePath = path.join(tmpDir, `snapsync-print-${Date.now()}-${filename}`)
+    await writeFile(filePath, Buffer.from(data))
+    return filePath
+  } catch (e: any) {
+    console.error('[ipc] write-temp-image failed:', e.message)
+    return null
+  }
 })

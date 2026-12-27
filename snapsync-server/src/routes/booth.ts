@@ -9,9 +9,11 @@ import { boothAuthMiddleware, authMiddleware, checkOtpRateLimit, recordFailedOtp
 import { io, operatorSubscriptions } from '../server'
 import { processSinglePhoto, generateThumbnail, compileVerticalStrip, applyFrame } from '../pipeline'
 import { getActiveFrames } from '../utils/frames'
+import { parsePrintSettings, getPrintSettingsRaw, updatePrintSettingsRaw, type PrintSettings } from '@snapsync/shared'
 import { ensurePhotoSession, getEventByOtp, updateEventSettingsById, getCameraSettings, updateCameraSettings, reservePhotoSession, updateUploadStatus, listEventPhotoSessions, setSessionDimensions, getEmailSendsBySession, createSessionShare, getSessionShares, createEmailSend, updateEmailSendStatus, getGlobalEmailDefaults, getPhotoSession, formatDate, formatTime, formatDateTime, getServerTimeZone } from '@snapsync/shared'
 import sharp from 'sharp'
 import { isSmtpConfigured, sendShareEmail, resolveEmailContent, renderTemplate } from '../utils/email'
+import { resolveSafePath, isSafeSegment } from '../utils/safePath'
 
 const router = Router()
 
@@ -137,6 +139,59 @@ router.get('/sessions', boothAuthMiddleware, async (req: Request, res: Response)
   } catch (error: any) {
     logger.error(`Failed to list booth sessions: ${error.message}`)
     res.status(500).json({ error: error.message })
+  }
+})
+
+// Serve original session photos so the booth client can reprint past sessions
+router.get('/sessions/:sessionId/photos', boothAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const eventId = (req as any).eventId
+    const sessionId = req.params.sessionId
+    if (!isSafeSegment(sessionId)) return res.status(400).json({ error: 'Invalid session id' })
+
+    const eventDir = config.eventPhotosDir(eventId)
+    let files: string[] = []
+    try { files = await fs.readdir(eventDir) } catch {}
+
+    const photos = files
+      .filter((f) => f.startsWith(`${sessionId}_`) && !f.includes('_thumb') && !f.includes('_strip'))
+      .filter((f) => /^\d+\.\w+$/.test(f.slice(sessionId.length + 1)))
+      .sort((a, b) => {
+        const na = parseInt(a.slice(sessionId.length + 1), 10)
+        const nb = parseInt(b.slice(sessionId.length + 1), 10)
+        return na - nb
+      })
+      .map((f) => ({ filename: f, url: `/api/booth/sessions/${sessionId}/photos/${f}` }))
+
+    res.json({ photos })
+  } catch (error: any) {
+    logger.error(`Failed to list session photos: ${error.message}`)
+    res.status(500).json({ error: error.message })
+  }
+})
+
+router.get('/sessions/:sessionId/photos/:filename', boothAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const eventId = (req as any).eventId
+    const sessionId = req.params.sessionId
+    if (!isSafeSegment(sessionId) || !isSafeSegment(req.params.filename)) {
+      return res.status(400).json({ error: 'Invalid path' })
+    }
+
+    const eventDir = path.resolve(config.eventPhotosDir(eventId))
+    const filePath = resolveSafePath(eventDir, req.params.filename)
+    if (!filePath || filePath !== path.resolve(eventDir, req.params.filename)) {
+      return res.status(400).json({ error: 'Invalid path' })
+    }
+
+    // Ensure the file actually belongs to this session
+    if (!req.params.filename.startsWith(`${sessionId}_`)) {
+      return res.status(400).json({ error: 'Photo does not belong to session' })
+    }
+
+    res.sendFile(filePath)
+  } catch (error: any) {
+    res.status(500).json({ error: 'Failed to serve session photo' })
   }
 })
 
@@ -422,7 +477,8 @@ router.get('/settings', async (req: Request, res: Response) => {
       postSession: resolveMessages(event, globals, 'post_session'),
       shareTitle: resolveMessages(event, globals, 'share_title')
     },
-    msgOrder: (event as any).msg_order || (globals as any).msg_order || 'random'
+    msgOrder: (event as any).msg_order || (globals as any).msg_order || 'random',
+    printSettings: parsePrintSettings(getPrintSettingsRaw(event.id))
   })
 })
 
@@ -455,8 +511,17 @@ router.post('/settings', async (req: Request, res: Response) => {
   
   updateEventSettingsById(event.id, settings)
   logger.info('Booth settings synced to event', { eventId: event.id, ...settings })
-  io.emit('settings-updated', { eventId: event.id, settings })
-  res.json({ success: true, settings })
+
+  // Print settings: persist + include in the broadcast when provided
+  let printSettings: PrintSettings | undefined
+  if (req.body.printSettings !== undefined) {
+    printSettings = parsePrintSettings(req.body.printSettings)
+    updatePrintSettingsRaw(event.id, JSON.stringify(printSettings))
+    logger.info('Print settings synced to event', { eventId: event.id })
+  }
+
+  io.emit('settings-updated', { eventId: event.id, settings, printSettings })
+  res.json({ success: true, settings, printSettings })
 })
 
 

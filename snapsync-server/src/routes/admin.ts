@@ -10,6 +10,7 @@ import { config, getShareBaseUrl } from '@snapsync/shared'
 import { logger } from '@snapsync/shared'
 import { jobQueue } from '../queue'
 import { pendingCommands } from './booth'
+import { parsePrintSettings, getPrintSettingsRaw, updatePrintSettingsRaw } from '@snapsync/shared'
 import { v4 as uuidv4 } from 'uuid'
 import { applyFrame } from '../pipeline'
 import { io, disconnectBooth, activeEventSessions } from '../server'
@@ -614,7 +615,7 @@ router.get('/events/:id', async (req: Request, res: Response) => {
   try {
     const event = getEvent(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
-    res.json({ event })
+    res.json({ event, printSettings: parsePrintSettings(getPrintSettingsRaw(event.id)) })
   } catch (error: any) {
     res.status(500).json({ error: error.message })
   }
@@ -697,9 +698,16 @@ const updateEventSchema = z.object({
         updateEventEmailSettings(req.params.id, emailSettingsToUpdate)
       }
 
+      // Print settings: persist + push to booth when provided
+      let printSettingsUpdated: any = undefined
+      if (req.body?.printSettings !== undefined) {
+        printSettingsUpdated = parsePrintSettings(req.body.printSettings)
+        updatePrintSettingsRaw(req.params.id, JSON.stringify(printSettingsUpdated))
+      }
+
       // If settings changed, push settings-update command to booth
       const updated = getEvent(req.params.id)!
-      const settingsChanged = photoCount !== undefined || countdown !== undefined || captureInterval !== undefined || postCapturePreview !== undefined || dslrIso !== undefined || dslrShutterSpeed !== undefined || dslrAperture !== undefined || dslrFocusMode !== undefined || dslrWhiteBalance !== undefined || msgOrder !== undefined
+      const settingsChanged = photoCount !== undefined || countdown !== undefined || captureInterval !== undefined || postCapturePreview !== undefined || dslrIso !== undefined || dslrShutterSpeed !== undefined || dslrAperture !== undefined || dslrFocusMode !== undefined || dslrWhiteBalance !== undefined || msgOrder !== undefined || printSettingsUpdated !== undefined
       if (settingsChanged) {
         pendingCommands.push({
           id: uuidv4(),
@@ -715,9 +723,10 @@ const updateEventSchema = z.object({
             dslrFocusMode: updated.dslr_focus_mode,
             dslrWhiteBalance: updated.dslr_whitebalance,
           },
+          ...(printSettingsUpdated ? { printSettings: printSettingsUpdated } : {}),
           createdAt: Date.now(),
         })
-        io.emit('settings-updated', { eventId: req.params.id, settings: updated })
+        io.emit('settings-updated', { eventId: req.params.id, settings: updated, printSettings: printSettingsUpdated })
       }
 
       res.json({ success: true, event: updated })

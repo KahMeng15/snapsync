@@ -155,6 +155,57 @@
       </div>
     </section>
 
+    <!-- Printing -->
+    <section class="card">
+      <div class="card-header-flex">
+        <h2>Printing</h2>
+      </div>
+      <div class="stat-pills" style="margin-bottom: 1rem;">
+        <span class="pill">Current session: {{ boothState?.sessionId || '—' }}</span>
+      </div>
+      <div class="actions-group">
+        <div class="print-controls-row">
+          <label class="print-label">Layout</label>
+          <select v-model="printPresetId" class="print-select">
+            <option value="">Booth default</option>
+            <option value="preset-4x6">4×6 Photo</option>
+            <option value="preset-2x6">2×6 Strip</option>
+            <option value="preset-a4">A4 Sheet</option>
+          </select>
+          <label class="print-label">Copies</label>
+          <select v-model.number="printCopies" class="print-select print-select-sm">
+            <option :value="1">1</option>
+            <option :value="2">2</option>
+            <option :value="3">3</option>
+            <option :value="4">4</option>
+            <option :value="5">5</option>
+          </select>
+        </div>
+        <button
+          class="app-btn full-width-btn btn-primary"
+          :disabled="!connected || !boothState?.sessionId"
+          @click="printCurrentSession"
+        >
+          Print Current Session
+        </button>
+        <button
+          class="app-btn full-width-btn app-btn--secondary"
+          :disabled="!connected"
+          @click="togglePrintPause"
+        >
+          {{ printPaused ? 'Resume Print Queue' : 'Pause Print Queue' }}
+        </button>
+      </div>
+      <div v-if="printEvents.length > 0" class="print-log">
+        <div v-for="(ev, i) in printEvents" :key="i" class="print-log-row">
+          <span class="print-log-dot" :class="statusClass(ev.status)"></span>
+          <span class="print-log-text">
+            {{ ev.sessionId || 'job' }} — {{ ev.status || 'update' }}<template v-if="ev.printer"> · {{ ev.printer }}</template>
+          </span>
+        </div>
+      </div>
+    </section>
+
     <!-- Session Photos & Retake Control -->
     <section v-if="['preview', 'retake-selection'].includes(currentState) && boothState?.sessionPhotoPaths && boothState?.sessionPhotoPaths.length > 0" class="card">
       <div class="card-header-flex">
@@ -220,6 +271,7 @@ const props = defineProps<{
   boothState: any
   uploadStats?: any
   uploadQueue?: any
+  printEvents?: any[]
   sendMessage: (event: string, data: any) => void
   ws: any // to attach preview-chunk listener
   show?: boolean
@@ -275,6 +327,34 @@ function togglePause(paused: boolean) {
   pendingAction.value = action
   setTimeout(() => { if (pendingAction.value === action) pendingAction.value = null }, 15000)
   props.sendMessage('booth-pause', { eventId: props.eventId, paused })
+}
+
+// Printing controls
+const printPresetId = ref('')
+const printCopies = ref(1)
+const printPaused = ref(false)
+
+function printCurrentSession() {
+  if (!props.boothState?.sessionId) return
+  props.sendMessage('booth-print-photos', {
+    eventId: props.eventId,
+    sessionIds: [props.boothState.sessionId],
+    presetId: printPresetId.value || undefined,
+    copies: printCopies.value
+  })
+}
+
+function togglePrintPause() {
+  printPaused.value = !printPaused.value
+  props.sendMessage('booth-print-pause', { eventId: props.eventId, paused: printPaused.value })
+}
+
+function statusClass(status?: string) {
+  if (!status) return 'dot-idle'
+  const s = status.toLowerCase()
+  if (s.includes('complet') || s.includes('done') || s.includes('ok')) return 'dot-ok'
+  if (s.includes('fail') || s.includes('error') || s.includes('cancel')) return 'dot-err'
+  return 'dot-active'
 }
 
 // Retake logic
@@ -696,6 +776,64 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   color: var(--color-text-sub);
+}
+
+/* Printing */
+.print-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+.print-label {
+  font-size: 0.75rem;
+  color: var(--color-text-sub);
+}
+.print-select {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  outline: none;
+  flex: 1;
+  min-width: 0;
+}
+.print-select-sm {
+  flex: 0 0 auto;
+  width: 3.5rem;
+}
+.print-log {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.5rem;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.print-log-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+}
+.print-log-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-ok { background: var(--color-success, #22c55e); }
+.dot-err { background: var(--color-error, #ef4444); }
+.dot-active { background: #f59e0b; }
+.dot-idle { background: var(--color-border); }
+.print-log-text {
+  font-size: 0.75rem;
+  color: var(--color-text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Thumbnail Grid */

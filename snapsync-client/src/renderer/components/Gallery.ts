@@ -710,6 +710,26 @@ export class Gallery {
     }
 
     rightCol.appendChild(actionsBox)
+
+    // Reprint action: delegates to BoothApp's print flow via a custom event
+    {
+      const printBtn = createBtn('Print Photos', async () => {
+        printBtn.textContent = 'Sending to printer...'
+        printBtn.disabled = true
+        window.dispatchEvent(new CustomEvent('gallery-print-session', {
+          detail: { sessionId: session.sessionId }
+        }))
+        setTimeout(() => {
+          printBtn.textContent = 'Sent ✓'
+          setTimeout(() => {
+            printBtn.textContent = 'Print Photos'
+            printBtn.disabled = false
+          }, 2000)
+        }, 800)
+      })
+      actionsBox.appendChild(printBtn)
+    }
+
     layout.appendChild(rightCol)
     panel.appendChild(layout)
     this.detailPage.appendChild(panel)

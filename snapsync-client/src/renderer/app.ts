@@ -110,6 +110,7 @@ declare global {
         devTimeoutPercent?: number
         mirrorLivePreview?: boolean
         mirrorPostSessionPreview?: boolean
+        printSettings?: any
       }) => Promise<any>
       getServerConfig: () => Promise<{ serverUrl: string }>
       killPtpDaemon: () => Promise<{ success: boolean; error?: string }>
@@ -139,6 +140,30 @@ declare global {
 
       setScreenMode: (mode: 'fullscreen' | 'windowed-fullscreen' | 'windowed') => void
       closeApp: () => void
+
+      // ----------------------------------------------------------------
+      // Printing
+      // ----------------------------------------------------------------
+      listPrinters: () => Promise<Array<{ name: string; isDefault: boolean; status: string }>>
+      printPhotos: (payload: {
+        images: Array<{ imagePath: string; sessionId: string; frameName?: string }>
+        presetId?: string
+        copies?: number
+        paperSize?: string
+      }) => Promise<{ results: Array<{ sessionId: string; jobId?: string; error?: string }> }>
+      printPause: () => Promise<{ ok: boolean }>
+      printResume: () => Promise<{ ok: boolean }>
+      getPrintQueue: () => Promise<any[]>
+      getPrintQueueDepth: () => Promise<number>
+      printClearCompleted: () => Promise<{ ok: boolean }>
+      printRemoveJob: (id: string) => Promise<{ ok: boolean }>
+      printTest: () => Promise<{ success: boolean }>
+      syncFrames: () => Promise<{ frames: any[] }>
+      listCachedFrames: () => Promise<Array<{ id: string; config: any }>>
+      getFrameImage: (frameId: string) => Promise<ArrayBuffer | null>
+      writeTempImage: (data: Uint8Array, filename: string) => Promise<string | null>
+      /** Print job status updates pushed from the main-process print service. */
+      onPrintStatus: (callback: (data: { jobId: string; sessionId?: string; status: string; error?: string; queueDepth?: number }) => void) => void
     }
   }
 }

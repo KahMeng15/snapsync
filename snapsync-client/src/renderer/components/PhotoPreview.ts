@@ -34,6 +34,13 @@ export class PhotoPreview {
   private progressFill?: HTMLDivElement
   private progressText?: HTMLDivElement
   private mirror: boolean = false
+  private printEnabled: boolean = false
+  private copiesOverlay?: HTMLDivElement
+
+  /** Called by BoothApp so the post-session screen knows when to offer Print. */
+  public setPrintEnabled(enabled: boolean) {
+    this.printEnabled = !!enabled
+  }
 
   public setMirror(mirror: boolean) {
     this.mirror = mirror
@@ -160,6 +167,17 @@ export class PhotoPreview {
         }
       })
       actions.appendChild(this.shareBtn)
+    }
+
+    // Print button: shown when a session id exists and printing is enabled in settings
+    if (sessionId && this.printEnabled) {
+      const printBtn = document.createElement('button')
+      printBtn.textContent = 'Print'
+      printBtn.className = 'ui-photo-btn-print'
+      printBtn.addEventListener('click', () => {
+        this.showCopiesPrompt(sessionId)
+      })
+      actions.appendChild(printBtn)
     }
 
     this.overlay.appendChild(actions)
@@ -466,9 +484,56 @@ export class PhotoPreview {
     this.qrOverlay.style.display = 'none'
   }
 
+  /** Ask how many copies, then trigger the print flow via BoothApp. */
+  private showCopiesPrompt(sessionId: string) {
+    this.copiesOverlay?.remove()
+    const overlay = document.createElement('div')
+    overlay.className = 'ui-copies-overlay'
+    this.copiesOverlay = overlay
+
+    const box = document.createElement('div')
+    box.className = 'ui-copies-box'
+
+    const title = document.createElement('h3')
+    title.textContent = 'How many copies?'
+    title.className = 'ui-copies-title'
+    box.appendChild(title)
+
+    const choices = document.createElement('div')
+    choices.className = 'ui-copies-choices'
+    for (const n of [1, 2, 3, 4, 5]) {
+      const btn = document.createElement('button')
+      btn.textContent = String(n)
+      btn.className = 'ui-copies-btn'
+      btn.addEventListener('click', () => {
+        overlay.remove()
+        this.copiesOverlay = undefined
+        window.dispatchEvent(new CustomEvent('preview-print-session', {
+          detail: { sessionId, copies: n }
+        }))
+      })
+      choices.appendChild(btn)
+    }
+    box.appendChild(choices)
+
+    const cancelBtn = document.createElement('button')
+    cancelBtn.textContent = 'Cancel'
+    cancelBtn.className = 'ui-copies-cancel-btn'
+    cancelBtn.addEventListener('click', () => {
+      overlay.remove()
+      this.copiesOverlay = undefined
+    })
+    box.appendChild(cancelBtn)
+
+    overlay.appendChild(box)
+    this.container.appendChild(overlay)
+  }
+
   hide() {
     this.overlay.style.display = 'none'
     this.qrOverlay.style.display = 'none'
+    this.copiesOverlay?.remove()
+    this.copiesOverlay = undefined
   }
 
   isVisible(): boolean {
@@ -479,5 +544,7 @@ export class PhotoPreview {
     window.removeEventListener('keydown', this.keydownHandler)
     this.overlay.remove()
     this.qrOverlay.remove()
+    this.copiesOverlay?.remove()
+    this.copiesOverlay = undefined
   }
 }

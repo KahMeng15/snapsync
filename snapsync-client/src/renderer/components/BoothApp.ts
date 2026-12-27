@@ -6,6 +6,7 @@ import { OfflineIndicator } from './OfflineIndicator.js'
 import { Settings, connectBoothSocket, boothSocket } from './Settings.js'
 import { Gallery } from './Gallery.js'
 import { createButton, createModal, createInput, createSpinner } from '../utils/UIKit.js'
+import { composeFrame, loadImages, type FrameConfig } from '../utils/frameCompositor.js'
 
 
 type BoothState = 'idle' | 'live' | 'capturing' | 'preview' | 'paused' | 'retake-selection'
@@ -104,7 +105,8 @@ export class BoothApp {
     mirrorLivePreview?: boolean
     mirrorPostSessionPreview?: boolean
     disableShutterCue?: boolean
-  } = { photoCount: 4, countdown: 5, captureInterval: 1, postCapturePreview: 2, serverUrl: '', liveviewMode: 'mjpeg', autoPreview: false, liveviewRetryAttempts: 1, shutterOffsetDelay: 0, dslrWhiteBalance: 'auto', dslrWhiteBalanceKelvin: 5200, mirrorLivePreview: false, mirrorPostSessionPreview: false, disableShutterCue: false }
+    printSettings?: any
+  } = { photoCount: 4, countdown: 5, captureInterval: 1, postCapturePreview: 2, serverUrl: '', liveviewMode: 'mjpeg', autoPreview: false, liveviewRetryAttempts: 1, shutterOffsetDelay: 0, dslrWhiteBalance: 'auto', dslrWhiteBalanceKelvin: 5200, mirrorLivePreview: false, mirrorPostSessionPreview: false, disableShutterCue: false, printSettings: undefined }
   private serverOnline = true
   private serverUrl = ''
   private inactivityTimer: NodeJS.Timeout | null = null
@@ -540,6 +542,7 @@ export class BoothApp {
         this.restartPreview()
       }
       this.applyMirrorSettings()
+      this.photoPreview.setPrintEnabled(!!(s as any)?.printSettings?.enabled)
     })
 
     this.applyMirrorSettings()
@@ -988,13 +991,167 @@ export class BoothApp {
       }
     } else if (cmd.type === 'settings-update') {
       this.settingsData = { ...this.settingsData, ...cmd.settings }
+      if ((cmd as any).printSettings) {
+        this.settingsData = { ...this.settingsData, printSettings: (cmd as any).printSettings }
+      }
+      this.photoPreview.setPrintEnabled(!!(this.settingsData as any)?.printSettings?.enabled)
       window.snapsync?.saveSettings(this.settingsData)
       this.updateLandingText()
       this.applyMirrorSettings()
       if (cmd.settings?.dslrFocusMode) {
         window.snapsync?.dslrSetFocusMode(cmd.settings.dslrFocusMode)
       }
+    } else if (cmd.type === 'print-photos') {
+      this.printSessionPhotos(
+        (cmd as any).sessionIds || [],
+        (cmd as any).presetId,
+        (cmd as any).copies
+      ).catch((e) => console.error('[BoothApp] print-photos failed:', e))
+    } else if (cmd.type === 'print-pause') {
+      const paused = (cmd as any).paused !== false
+      if (paused) window.snapsync?.printPause()
+      else window.snapsync?.printResume()
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Printing
+  // -------------------------------------------------------------------------
+
+  /**
+   * Print photos for the given sessions using the locally cached frame.
+   * Used both by operator "print" commands and auto-print after upload.
+   */
+  private async printSessionPhotos(sessionIds: string[], presetId?: string, copies?: number) {
+    const printSettings = (this.settingsData as any)?.printSettings
+    if (!printSettings?.enabled) {
+      console.log('[BoothApp] print skipped: printing disabled')
+      return
+    }
+
+    const effectivePreset = presetId || printSettings.defaultPresetId || 'preset-4x6'
+
+    for (const sessionId of sessionIds) {
+      try {
+        const images = await this.prepareSessionImages(sessionId)
+        if (images.length === 0) {
+          console.warn(`[BoothApp] no photos found for session ${sessionId}`)
+          continue
+        }
+        await window.snapsync?.printPhotos({
+          images: images.map((imagePath) => ({ imagePath, sessionId })),
+          presetId: effectivePreset,
+          copies: copies || printSettings.copies || 1
+        } as any)
+      } catch (e) {
+        console.error(`[BoothApp] failed to enqueue print for session ${sessionId}:`, e)
+      }
+    }
+  }
+
+  /**
+   * Resolve the photo file paths for a session:
+   *  - current/local session → use local file paths directly
+   *  - other sessions → compose framed image locally via cached frame, or
+   *    fall back to downloading originals from the server
+   */
+  private async prepareSessionImages(sessionId: string): Promise<string[]> {
+    // Current local session: photos are already on disk
+    if (sessionId === this.currentSessionId && this.currentPaths.length > 0) {
+      return this.composeFramedLocal(this.currentPaths)
+    }
+
+    // Past session: try server originals, then compose locally
+    const serverUrl = (this.settingsData.serverUrl || '').replace(/\/+$/, '')
+    const otp = this.settingsData.otp
+    if (!serverUrl || !otp) return []
+
+    try {
+      const res = await fetch(`${serverUrl}/api/booth/sessions/${encodeURIComponent(sessionId)}/photos`, {
+        headers: { 'x-booth-otp': otp }
+      })
+      if (!res.ok) return []
+      const data = await res.json()
+      const urls: string[] = (data.photos || []).map((p: any) => p.url)
+
+      const paths: string[] = []
+      for (const url of urls) {
+        try {
+          const imgRes = await fetch(`${serverUrl}${url}`, { headers: { 'x-booth-otp': otp } })
+          if (!imgRes.ok) continue
+          const blob = await imgRes.blob()
+          // Write to a temp file via IPC so the main-process printer can read it
+          const buffer = await blob.arrayBuffer()
+          const tmpPath = await this.writeTempImage(buffer, `${sessionId}_${paths.length + 1}.webp`)
+          if (tmpPath) paths.push(tmpPath)
+        } catch {}
+      }
+      return paths
+    } catch (e) {
+      console.error('[BoothApp] failed to fetch session photos from server:', e)
+      return []
+    }
+  }
+
+  /** Compose the framed image locally (parity with server pipeline) for the given photo paths. */
+  private async composeFramedLocal(paths: string[]): Promise<string[]> {
+    try {
+      const frameId = (this.settingsData as any)?.activeFrameId || (this.settingsData as any)?.frameId
+      if (!frameId) return paths // no frame → print raw photos
+
+      const cached = await window.snapsync?.getFrameImage(frameId)
+      if (!cached) {
+        console.warn(`[BoothApp] frame ${frameId} not cached; printing raw photos`)
+        return paths
+      }
+
+      // Load frame config + image
+      const configRes = await window.snapsync?.listCachedFrames()
+      const frameMeta = (configRes || []).find((f: any) => f.id === frameId)
+      if (!frameMeta?.config) return paths
+
+      const frameImg = new Image()
+      const blob = new Blob([cached as any], { type: 'image/png' })
+      frameImg.src = URL.createObjectURL(blob)
+      await new Promise((resolve, reject) => { frameImg.onload = resolve; frameImg.onerror = reject })
+
+      const photos = await loadImages(paths)
+      const canvas = await composeFrame(frameMeta.config as FrameConfig, frameImg, photos)
+      const outBlob: Blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'))
+
+      const buffer = await outBlob.arrayBuffer()
+      const tmpPath = await this.writeTempImage(buffer, `framed_${Date.now()}.png`)
+      return tmpPath ? [tmpPath] : paths
+    } catch (e) {
+      console.error('[BoothApp] local frame composition failed, falling back to raw photos:', e)
+      return paths
+    }
+  }
+
+  /** Persist a composed/downloaded image to disk via IPC so main-process printing can access it. */
+  private async writeTempImage(buffer: ArrayBuffer, filename: string): Promise<string | null> {
+    try {
+      const api = window.snapsync as any
+      if (typeof api.writeTempImage !== 'function') {
+        console.warn('[BoothApp] writeTempImage IPC not available')
+        return null
+      }
+      return await api.writeTempImage(new Uint8Array(buffer), filename)
+    } catch (e) {
+      console.error('[BoothApp] writeTempImage failed:', e)
+      return null
+    }
+  }
+
+  /** Auto-print the current session after successful upload (if enabled). */
+  private maybeAutoPrint(sessionId: string) {
+    try {
+      const ps = (this.settingsData as any)?.printSettings
+      if (!ps?.enabled || !ps?.autoPrint) return
+      this.printSessionPhotos([sessionId]).catch((e) =>
+        console.error('[BoothApp] auto-print failed:', e)
+      )
+    } catch {}
   }
 
   // -------------------------------------------------------------------------
@@ -1044,6 +1201,7 @@ export class BoothApp {
           this.currentSessionUploaded = true
           this.photoPreview.setOffline(false)
           this.photoPreview.updateProgress(100, '', data.elapsed)
+          this.maybeAutoPrint(data.sessionId)
         }
       } else {
         this.offlineIndicator.setQueueDepth(1)
@@ -1073,6 +1231,10 @@ export class BoothApp {
       this.updateUploadStatusBar(data)
       try { boothSocket?.emit('queue-update', data) } catch {}
     })
+    // Relay print queue status to the operator dashboard
+    window.snapsync?.onPrintStatus((update: any) => {
+      try { boothSocket?.emit('print-status', update) } catch {}
+    })
     // IPC path: commands forwarded from Electron main process (via HTTP polling fallback)
     window.snapsync?.onBoothCommand((cmd) => {
       this.handleBoothCommand(cmd)
@@ -1082,6 +1244,17 @@ export class BoothApp {
     document.addEventListener('booth-ws-command', (e: Event) => {
       const cmd = (e as CustomEvent).detail
       this.handleBoothCommand(cmd)
+    })
+    document.addEventListener('gallery-print-session', (e: Event) => {
+      const sessionId = (e as CustomEvent).detail?.sessionId
+      if (sessionId) this.printSessionPhotos([sessionId]).catch((err) => console.error('[booth] gallery reprint failed:', err))
+    })
+    document.addEventListener('preview-print-session', (e: Event) => {
+      const detail = (e as CustomEvent).detail || {}
+      if (detail.sessionId) {
+        this.printSessionPhotos([detail.sessionId], undefined, detail.copies)
+          .catch((err) => console.error('[booth] post-session print failed:', err))
+      }
     })
     document.addEventListener('booth-ws-share-id', (e: Event) => {
       const data = (e as CustomEvent).detail

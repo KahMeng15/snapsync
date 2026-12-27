@@ -508,6 +508,39 @@ input.ui-input:focus, select.ui-select:focus, textarea.ui-textarea:focus {
   background: var(--color-info); color: var(--color-text); border: none; border-radius: var(--radius-pill);
   cursor: pointer; transition: background 0.2s, opacity 0.2s;
 }
+.ui-photo-btn-print {
+  padding: 1rem 3rem; font-size: 1.25rem; font-weight: 600;
+  background: var(--color-success); color: var(--color-text); border: none; border-radius: var(--radius-pill);
+  cursor: pointer; transition: opacity 0.2s;
+}
+
+/* Copies Prompt (post-session print) */
+.ui-copies-overlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.85);
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; z-index: 70;
+}
+.ui-copies-box {
+  background: var(--color-text); padding: 2.5rem 3rem; border-radius: var(--radius-xl);
+  display: flex; flex-direction: column; align-items: center; gap: 1.5rem;
+}
+.ui-copies-title {
+  color: var(--color-bg); margin: 0; font-size: 1.5rem;
+}
+.ui-copies-choices {
+  display: flex; gap: 1rem;
+}
+.ui-copies-btn {
+  width: 72px; height: 72px; font-size: 1.75rem; font-weight: 700;
+  background: var(--color-info); color: var(--color-text); border: none;
+  border-radius: var(--radius-full); cursor: pointer; transition: opacity 0.2s;
+}
+.ui-copies-btn:hover { opacity: 0.85; }
+.ui-copies-cancel-btn {
+  padding: 0.75rem 2.5rem; font-size: 1rem; font-weight: 600;
+  background: #eee; color: var(--color-border); border: none; border-radius: var(--radius-pill);
+  cursor: pointer;
+}
 
 /* Retake Selection */
 .ui-photo-retake-subtitle {

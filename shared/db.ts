@@ -342,6 +342,9 @@ try { db.exec(`ALTER TABLE events ADD COLUMN email_body TEXT`) } catch {}
 try { db.exec(`ALTER TABLE events ADD COLUMN email_from_name TEXT`) } catch {}
 try { db.exec(`ALTER TABLE events ADD COLUMN email_enabled INTEGER NOT NULL DEFAULT 1`) } catch {}
 
+// --- Print settings (JSON column; see shared/print.ts for the shape) ---
+try { db.exec(`ALTER TABLE events ADD COLUMN print_settings TEXT`) } catch (e: any) { if (!e.message.includes("duplicate column name")) throw e; }
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -523,6 +526,19 @@ export function updateEventById(id: string, name: string, date: string, descript
 
 export function updateEventStatus(id: string, status: string) {
   db.prepare('UPDATE events SET status = ? WHERE id = ?').run(status, id)
+}
+
+const getPrintSettingsStmt = db.prepare('SELECT print_settings FROM events WHERE id = ?')
+const setPrintSettingsStmt = db.prepare('UPDATE events SET print_settings = ? WHERE id = ?')
+
+export function getPrintSettingsRaw(id: string): string | null {
+  const row = getPrintSettingsStmt.get(id) as { print_settings: string | null } | undefined
+  return row?.print_settings ?? null
+}
+
+export function updatePrintSettingsRaw(id: string, json: string) {
+  setPrintSettingsStmt.run(json, id)
+  logger.info(`Print settings updated: ${id}`)
 }
 
 export function updateEventSettingsById(id: string, settings: { photoCount: number; countdown: number; captureInterval: number; postCapturePreview: number; dslrIso: string; dslrShutterSpeed: string; dslrAperture: string; dslrFocusMode?: string; dslrWhiteBalance?: string; dslrWhiteBalanceKelvin?: number; obfuscateLinks?: number; expiryType?: string; expiryValue?: string; organizer?: string; contactInfo?: string }) {

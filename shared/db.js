@@ -13,6 +13,8 @@ exports.regenerateEventOtp = regenerateEventOtp;
 exports.createEvent = createEvent;
 exports.updateEventById = updateEventById;
 exports.updateEventStatus = updateEventStatus;
+exports.getPrintSettingsRaw = getPrintSettingsRaw;
+exports.updatePrintSettingsRaw = updatePrintSettingsRaw;
 exports.updateEventSettingsById = updateEventSettingsById;
 exports.getEvent = getEvent;
 exports.getEventByOtp = getEventByOtp;
@@ -730,6 +732,14 @@ try {
     db.exec(`ALTER TABLE events ADD COLUMN email_enabled INTEGER NOT NULL DEFAULT 1`);
 }
 catch { }
+// --- Print settings (JSON column; see shared/print.ts for the shape) ---
+try {
+    db.exec(`ALTER TABLE events ADD COLUMN print_settings TEXT`);
+}
+catch (e) {
+    if (!e.message.includes("duplicate column name"))
+        throw e;
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -883,6 +893,16 @@ function updateEventById(id, name, date, description, settings) {
 }
 function updateEventStatus(id, status) {
     db.prepare('UPDATE events SET status = ? WHERE id = ?').run(status, id);
+}
+const getPrintSettingsStmt = db.prepare('SELECT print_settings FROM events WHERE id = ?');
+const setPrintSettingsStmt = db.prepare('UPDATE events SET print_settings = ? WHERE id = ?');
+function getPrintSettingsRaw(id) {
+    const row = getPrintSettingsStmt.get(id);
+    return row?.print_settings ?? null;
+}
+function updatePrintSettingsRaw(id, json) {
+    setPrintSettingsStmt.run(json, id);
+    logger_1.logger.info(`Print settings updated: ${id}`);
 }
 function updateEventSettingsById(id, settings) {
     const existing = getEvent(id);

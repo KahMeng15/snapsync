@@ -1,0 +1,163 @@
+import { execFile } from 'child_process'
+import fs from 'fs'
+import { BrowserWindow } from 'electron'
+
+export interface PrinterInfo {
+  name: string
+  isDefault: boolean
+  status: string
+}
+
+interface ElectronPrinter {
+  name: string
+  isDefault?: boolean
+  status?: string
+  [key: string]: any
+}
+
+/** mm to inches */
+function mmToIn(mm: number) { return mm / 25.4 }
+
+/** Paper size in mm (w x h) */
+export const PAPER_SIZES_MM: Record<string, { width: number; height: number }> = {
+  '4x6': { width: 101.6, height: 152.4 },
+  '2x6': { width: 50.8, height: 152.4 },
+  '5x7': { width: 127, height: 177.8 },
+  'A4': { width: 210, height: 297 },
+  'Letter': { width: 215.9, height: 279.4 },
+}
+
+/** List installed printers. */
+export async function listPrinters(): Promise<PrinterInfo[]> {
+  if (process.platform === 'darwin') return listPrintersCups()
+  // Windows/other: Electron's built-in API
+  try {
+    const win = BrowserWindow.getAllWindows()[0]
+    const printers = await win.webContents.getPrintersAsync() as ElectronPrinter[]
+    return printers.map(p => ({
+      name: p.name,
+      isDefault: !!p.isDefault,
+      status: p.status || 'unknown',
+    }))
+  } catch {
+    return []
+  }
+}
+
+function run(cmd: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { timeout: 15000 }, (err, stdout, stderr) => {
+      if (err) reject(new Error(stderr || err.message))
+      else resolve(stdout)
+    })
+  })
+}
+
+async function listPrintersCups(): Promise<PrinterInfo[]> {
+  try {
+    const out = await run('lpstat', ['-p', '-d'])
+    const printers: PrinterInfo[] = []
+    let defaultName: string | null = null
+    const dm = out.match(/system default destination:\s*(\S+)/)
+    if (dm) defaultName = dm[1]
+    for (const line of out.split('\n')) {
+      const m = line.match(/^printer (\S+) (is idle|now printing|disabled)/)
+      if (m) {
+        printers.push({
+          name: m[1],
+          isDefault: m[1] === defaultName,
+          status: m[2] === 'is idle' ? 'idle' : m[2] === 'disabled' ? 'disabled' : 'printing',
+        })
+      }
+    }
+    return printers
+  } catch {
+    return []
+  }
+}
+
+export interface PrintOptions {
+  imagePath: string
+  printerName?: string   // undefined = OS default
+  paperSize: string      // key of PAPER_SIZES_MM
+  fit: 'contain' | 'cover'
+  align: 'center' | 'top'
+  margins: { top: number; right: number; bottom: number; left: number } // mm
+  copies: number
+  colorMode: 'color' | 'grayscale'
+}
+
+/**
+ * Print an image file. Returns a human-readable result string or throws on hard failure.
+ */
+export async function printImage(opts: PrintOptions): Promise<string> {
+  if (!fs.existsSync(opts.imagePath)) throw new Error(`Image not found: ${opts.imagePath}`)
+  if (process.platform === 'darwin') return printViaCups(opts)
+  return printViaElectron(opts)
+}
+
+async function printViaCups(opts: PrintOptions): Promise<string> {
+  const size = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
+  const args: string[] = []
+  if (opts.printerName) args.push('-d', opts.printerName)
+  args.push('-n', String(Math.max(1, Math.min(20, opts.copies))))
+  // Page setup
+  args.push('-o', `media=Custom.${Math.round(size.width * 10)}x${Math.round(size.height * 10)}mm`)
+  if (opts.fit === 'contain') args.push('-o', 'fit-to-page')
+  if (opts.colorMode === 'grayscale') args.push('-o', 'ColorModel=Gray')
+  else args.push('-o', 'ColorModel=RGB')
+  const m = opts.margins
+  if (m.top || m.right || m.bottom || m.left) {
+    args.push('-o', `page-top=${mmToIn(m.top)}`)
+    args.push('-o', `page-right=${mmToIn(m.right)}`)
+    args.push('-o', `page-bottom=${mmToIn(m.bottom)}`)
+    args.push('-o', `page-left=${mmToIn(m.left)}`)
+  }
+  args.push('--') // end of options
+  args.push(opts.imagePath)
+  const out = await run('lp', args)
+  return out.trim() || 'Print job submitted'
+}
+
+async function printViaElectron(opts: PrintOptions): Promise<string> {
+  const win = BrowserWindow.getAllWindows()[0]
+  if (!win) throw new Error('No window available for printing')
+  const size = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
+  // Encode the image in a hidden offscreen window and print silently.
+  const dataUrl = 'data:image/jpeg;base64,' + fs.readFileSync(opts.imagePath).toString('base64')
+  const html = `<!doctype html><html><head><style>
+    @page { size: ${size.width}mm ${size.height}mm; margin: ${opts.margins.top}mm ${opts.margins.right}mm ${opts.margins.bottom}mm ${opts.margins.left}mm; }
+    html,body { margin:0; padding:0; }
+    .wrap { width:100%; height:100vh; display:flex; align-items:${opts.align === 'top' ? 'flex-start' : 'center'}; justify-content:center; overflow:hidden; }
+    img { max-width:100%; max-height:100%; object-fit:${opts.fit === 'cover' ? 'cover' : 'contain'}; }
+  </style></head><body><div class="wrap"><img src="${dataUrl}"></div></body></html>`
+  const printWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
+  try {
+    await printWin.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'))
+    await new Promise<void>((resolve, reject) => {
+      printWin.webContents.print(
+        {
+          silent: true,
+          printBackground: true,
+          copies: Math.max(1, Math.min(20, opts.copies)),
+          deviceName: opts.printerName || undefined,
+          color: opts.colorMode === 'grayscale' ? false : true,
+          margins: { marginType: 'printableArea' },
+          // Chromium page size is in microns
+          pageSize: { width: Math.round(size.width * 1000), height: Math.round(size.height * 1000) } as any,
+        },
+        (success, failureReason) => {
+          if (success) resolve()
+          else reject(new Error(failureReason || 'Print failed'))
+        }
+      )
+    })
+    return 'Print job submitted'
+  } finally {
+    printWin.destroy()
+  }
+}
+
+export function getDefaultPrinterName(printers: PrinterInfo[]): string | undefined {
+  return printers.find(p => p.isDefault)?.name
+}

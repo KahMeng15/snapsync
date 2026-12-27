@@ -127,6 +127,52 @@
         </div>
       </section>
       
+      <!-- Printing -->
+      <section class="card">
+        <h2>Printing</h2>
+        <p class="card-desc">Configure printing on the booth machine. Sent to the booth when saved.</p>
+        <div class="settings-box">
+          <div class="field-row">
+            <label>Enable printing</label>
+            <div class="focus-toggle">
+              <button :class="['focus-btn', printSettings.enabled ? 'focus-active' : '']" @click="printSettings.enabled = true" :disabled="!boothConnected">ON</button>
+              <button :class="['focus-btn', !printSettings.enabled ? 'focus-active' : '']" @click="printSettings.enabled = false" :disabled="!boothConnected">OFF</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <label>Auto-print after upload</label>
+            <div class="focus-toggle">
+              <button :class="['focus-btn', printSettings.autoPrint ? 'focus-active' : '']" @click="printSettings.autoPrint = true" :disabled="!boothConnected">ON</button>
+              <button :class="['focus-btn', !printSettings.autoPrint ? 'focus-active' : '']" @click="printSettings.autoPrint = false" :disabled="!boothConnected">OFF</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <label>Printer</label>
+            <select v-model="printerSelect" class="custom-select" :disabled="!boothConnected">
+              <option value="__default__">OS Default Printer</option>
+              <option v-for="p in printers" :key="p" :value="p">{{ p }}</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label>Default layout preset</label>
+            <select v-model="printSettings.defaultPresetId" class="custom-select" :disabled="!boothConnected">
+              <option v-for="p in printSettings.presets" :key="p.id" :value="p.id">{{ p.name }} ({{ p.paperSize }})</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label>Copies per print</label>
+            <input type="number" min="1" max="20" v-model.number="printSettings.copies" class="text-input num-input" :disabled="!boothConnected" />
+          </div>
+          <div class="field-row">
+            <label>Color mode</label>
+            <select v-model="printSettings.colorMode" class="custom-select" :disabled="!boothConnected">
+              <option value="color">Color</option>
+              <option value="grayscale">Grayscale</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
       <!-- Connection Status -->
       <section class="card" :class="{ 'card-connected': boothConnected, 'card-disconnected': !boothConnected }">
         <div class="card-header-flex" style="margin-bottom: 1rem;">
@@ -314,6 +360,9 @@ const eventSettings = ref({
 
 const settingsSaving = ref(false)
 
+const printers = ref<string[]>([])
+const printerSelect = ref('__default__')
+
 
 const { connect: connectWs, disconnect: disconnectWs, subscribe, ws, sendMessage } = useWebSocket()
 const boothConnected = ref(false)
@@ -323,6 +372,17 @@ const boothConnected = ref(false)
 
 const remoteConfig = ref<any>(null)
 let socketRef: any = null
+
+const printSettings = ref<any>({
+  enabled: false,
+  autoPrint: false,
+  printerMode: 'default',
+  printerName: undefined,
+  copies: 1,
+  colorMode: 'color',
+  presets: [],
+  defaultPresetId: 'preset-4x6'
+})
 
 onMounted(async () => {
 
@@ -343,6 +403,13 @@ onMounted(async () => {
       dslrWhiteBalanceKelvin: ev.dslr_whitebalance_kelvin || 5200
     }
 
+    if (data.printSettings && typeof data.printSettings === 'object') {
+      printSettings.value = { ...printSettings.value, ...data.printSettings }
+      printerSelect.value = data.printSettings.printerMode === 'named' && data.printSettings.printerName
+        ? data.printSettings.printerName
+        : '__default__'
+    }
+
 
     const socket = connectWs()
     if (socket) {
@@ -354,8 +421,20 @@ onMounted(async () => {
           boothConnected.value = payload.connected
           if (payload.connected) {
             socket.emit('request-booth-config', eventId.value)
+            socket.emit('request-booth-printers', eventId.value)
           } else {
             remoteConfig.value = null
+            printers.value = []
+          }
+        }
+      })
+
+      socket.on('booth-printers', (payload) => {
+        if (payload.eventId === eventId.value) {
+          printers.value = Array.isArray(payload.printers) ? payload.printers : []
+          // If saved printer no longer exists, fall back to default
+          if (printerSelect.value !== '__default__' && !printers.value.includes(printerSelect.value)) {
+            printerSelect.value = '__default__'
           }
         }
       })
@@ -374,6 +453,7 @@ onMounted(async () => {
       
       // Request initially just in case
       socket.emit('request-booth-config', eventId.value)
+      socket.emit('request-booth-printers', eventId.value)
     }
 
   } catch (err) {
@@ -398,6 +478,11 @@ async function saveSettings() {
       dslrShutterSpeed: eventSettings.value.dslrShutterSpeed,
       dslrAperture: eventSettings.value.dslrAperture,
       dslrFocusMode: eventSettings.value.dslrFocusMode,
+      printSettings: {
+        ...printSettings.value,
+        printerMode: printerSelect.value === '__default__' ? 'default' : 'named',
+        printerName: printerSelect.value === '__default__' ? undefined : printerSelect.value
+      }
     })
     if (boothConnected.value && remoteConfig.value && socketRef) {
       socketRef.emit('update-booth-config', { eventId: eventId.value, config: remoteConfig.value })

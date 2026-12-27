@@ -4,7 +4,7 @@ import fs from 'fs'
 import os from 'os'
 import { spawn } from 'child_process'
 import https from 'https'
-import { initIpcHandlers, applyScreenMode } from './ipc'
+import { initIpcHandlers, applyScreenMode, initPrintSystem, getPrintService } from './ipc'
 import { OfflineQueue } from './offlineQueue'
 import { DslrManager, restorePtpDaemons, fixSystemPath } from './gphoto2'
 
@@ -177,6 +177,12 @@ app.on('ready', async () => {
   offlineQueue.cleanupOldSessions(7) // Clean up history older than 7 days
   dslrManager = new DslrManager()
 
+  // Print system: persistent queue + OS print backend. Status updates go to the
+  // renderer, which relays them to the server for the operator dashboard.
+  initPrintSystem(app.getPath('userData'), (update) => {
+    sendIfAlive('print-status', update)
+  })
+
   const { width: screenWidth, height: screenHeight } = screen.getPrimaryDisplay().workAreaSize
 
   let initialScreenMode: 'fullscreen' | 'windowed-fullscreen' | 'windowed' = 'windowed'
@@ -341,6 +347,7 @@ function cleanupAndQuit() {
   intervals.forEach(clearInterval)
   intervals = []
   offlineQueue?.close()
+  getPrintService()?.close?.()
   // Kill all tracked gphoto2 child processes so the USB interface is released
   // before the process exits. Without this, Ctrl+C or window-close leaves
   // orphaned gphoto2 subprocesses holding the camera, causing "Could not claim
