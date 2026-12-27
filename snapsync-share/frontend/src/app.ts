@@ -1,6 +1,8 @@
 import { formatDateTime } from './dateFormat';
 
-const basePath = '/snapsync';
+const basePath: string = (window as any).__BASE_PATH__ || '/snapsync';
+// API lives inside the /share segment so proxies only need to forward /share.
+const apiBase: string = `${basePath}/share/api/share`;
 
 interface SessionPhoto {
   id: string
@@ -47,7 +49,7 @@ async function init() {
   }
 
   try {
-    const res = await fetch(`${basePath}/api/share/${token}`);
+    const res = await fetch(`${apiBase}/${token}`);
     const data = await res.json();
 
     $('loader').classList.add('hidden');
@@ -68,7 +70,7 @@ async function init() {
     // Analytics ping
     const urlParams = new URLSearchParams(window.location.search);
     const source = urlParams.get('ref') === 'qr' ? 'qr' : 'direct';
-    fetch(`${basePath}/api/share/${token}/analytics`, {
+    fetch(`${apiBase}/${token}/analytics`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source })
@@ -251,7 +253,7 @@ function render(token: string) {
 
   $('download-all-btn').onclick = () => {
     const a = document.createElement('a');
-    a.href = `${basePath}/api/share/${token}/download-all`;
+    a.href = `${apiBase}/${token}/download-all`;
     a.download = '';
     document.body.appendChild(a);
     a.click();

@@ -22,15 +22,20 @@ import { authMiddleware } from './middleware/authMiddleware'
 import { errorHandler } from './middleware/errorHandler'
 import { requestLogger } from './middleware/requestLogger'
 import { csrfProtection, setCsrfToken } from './middleware/csrfMiddleware'
-import { config, projectRoot, logger, getEventByOtp, getGlobalSettings, reservePhotoSession } from '@snapsync/shared'
+import { config, projectRoot, logger, getEventByOtp, getGlobalSettings, reservePhotoSession, getShareBaseUrl, getOperatorBasePath } from '@snapsync/shared'
 
 const app = express()
 
 // Trust the reverse proxy (Nginx) so req.ip is correct for rate limiting
 app.set('trust proxy', 1)
 
+// Runtime base path for the operator SPA (from OPERATOR_BASE_URL in .env, e.g. https://host/apps/snapsync/operator).
+// The frontend is built with a relative base, so it works under any mount point without rebuilding.
+const operatorBasePath = getOperatorBasePath()
+
 const server = http.createServer(app)
 const io = new SocketIOServer(server, {
+  path: operatorBasePath ? `${operatorBasePath}/socket.io` : '/socket.io',
   cors: {
     origin: config.allowedOrigins,
     credentials: true,
@@ -90,6 +95,47 @@ app.use(express.static(publicPath, staticOpts));
 
 
 const apiRouter = express.Router();
+
+if (operatorBasePath) {
+  const indexHtml = path.join(publicPath, 'index.html')
+  const rawHtml = fs.readFileSync(indexHtml, 'utf8')
+  const rewrittenHtml = rawHtml
+    // Note: absolute URLs are rewritten first — the relative rewrite below turns './x' into
+    // an absolute path, which must not be prefixed twice.
+    .replace(/(href|src)="(\/[^/"][^"]*)"/g, `$1="${operatorBasePath}$2"`)
+    // Relative base ('./assets/...') resolves against the current URL path, which breaks on
+    // nested routes — rewrite those to absolute paths under the operator prefix.
+    .replace(/(href|src)="\.\//g, `$1="${operatorBasePath}/`)
+    .replace('<head>', `<head><script>window.__env__ = ${JSON.stringify({ VITE_BASE_PATH: operatorBasePath })}</script>`)
+  const swPath = path.join(publicPath, 'sw.js')
+  const registerSwPath = path.join(publicPath, 'registerSW.js')
+  const rewrittenSw = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : null
+  const rewrittenRegisterSw = fs.existsSync(registerSwPath)
+    ? fs.readFileSync(registerSwPath, 'utf8')
+        .replace(/register\(\s*'\/sw\.js'/, `register('${operatorBasePath}/sw.js'`)
+        .replace(/scope:\s*'\/'/, `scope: '${operatorBasePath}/'`)
+    : null
+  // Register the rewritten service-worker routes BEFORE static so they take precedence.
+  if (rewrittenRegisterSw) {
+    app.get(`${operatorBasePath}/registerSW.js`, (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+      res.type('application/javascript').send(rewrittenRegisterSw)
+    })
+  }
+  if (rewrittenSw) {
+    app.get(`${operatorBasePath}/sw.js`, (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+      res.type('application/javascript').send(rewrittenSw)
+    })
+  }
+  app.use(operatorBasePath, express.static(publicPath, staticOpts))
+  app.get([operatorBasePath, `${operatorBasePath}/*`], (req, res, next) => {
+    if (req.path.startsWith(`${operatorBasePath}/api/`) || req.path.startsWith(`${operatorBasePath}/socket.io`)) return next()
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+    res.send(rewrittenHtml)
+  })
+}
+
 // Apply CSRF protection to routes that rely on cookies
 import { adminRateLimiter, shareRateLimiter } from './middleware/rateLimit'
 
@@ -108,8 +154,8 @@ apiRouter.use('/photos', adminRateLimiter, authMiddleware, express.static(config
 
 // Legacy Share Link Redirect
 app.get('/share/:token', (req, res) => {
-  if (process.env.VITE_SHARE_BASE_URL || process.env.SHARE_BASE_URL) {
-    const base = process.env.VITE_SHARE_BASE_URL || `${process.env.SHARE_BASE_URL!.replace(/\/$/, '')}/share`;
+  if (process.env.SHARE_BASE_URL || process.env.VITE_SHARE_BASE_URL) {
+    const base = getShareBaseUrl();
     res.redirect(`${base.replace(/\/$/, '')}/${req.params.token}`)
   } else {
     res.status(404).send('Share base URL not configured')
@@ -117,6 +163,13 @@ app.get('/share/:token', (req, res) => {
 })
 
 app.use('/api', apiRouter)
+// Also serve the API under the operator prefix, for proxies that forward the
+// full path instead of stripping it (nginx-style proxy_pass with trailing slash does strip).
+if (operatorBasePath) {
+  app.use(`${operatorBasePath}/api`, apiRouter)
+  app.use(`${operatorBasePath}/internal`, internalRoutes)
+  app.use(`${operatorBasePath}/api/share`, shareRateLimiter, shareRoutes)
+}
 
 
 export interface BoothStateFull {
@@ -250,7 +303,7 @@ io.on('connection', (socket) => {
       const sessionId = data.sessionId || `session_${Date.now()}`
       try {
         const shareId = reservePhotoSession(sessionId, data.eventId)
-        const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `http://localhost:3000/share`)
+        const baseUrl = getShareBaseUrl()
         const shareUrl = `${baseUrl.replace(/\/$/, '')}/${shareId}`
 
         activeEventSessions.set(data.eventId, { sessionId, shareId, shareUrl })
@@ -406,7 +459,7 @@ io.on('connection', (socket) => {
           const sessionId = data.sessionId || `session_${Date.now()}`
           try {
             const shareId = reservePhotoSession(sessionId, eventId)
-            const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `http://localhost:3000/share`)
+            const baseUrl = getShareBaseUrl()
             const shareUrl = `${baseUrl.replace(/\/$/, '')}/${shareId}`
             active = { sessionId, shareId, shareUrl }
             activeEventSessions.set(eventId, active)
@@ -571,7 +624,8 @@ app.get('*', (req, res) => {
     
     // Inject runtime environment variables
     const envVars = {
-      VITE_SHARE_BASE_URL: process.env.VITE_SHARE_BASE_URL || process.env.SHARE_BASE_URL || ''
+      VITE_SHARE_BASE_URL: getShareBaseUrl(),
+      VITE_BASE_PATH: getOperatorBasePath()
     }
     
     const envScript = `<script>window.__env__ = ${JSON.stringify(envVars)}</script>`

@@ -21,6 +21,13 @@ snapsync-server/public/
 
 # SQLite database (local runtime data)
 snapsync-server/storage/db/
+
+# Accidentally nested storage dirs (runtime data created at wrong path)
+snapsync-server/storage/storage/
+
+# SQLite sidecar files anywhere
+*.db-shm
+*.db-wal
 tmpfile*
 
 # Share server generated assets

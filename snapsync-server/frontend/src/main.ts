@@ -6,8 +6,9 @@ import axios from 'axios'
 import Vue3Toastify, { toast, type ToastContainerOptions } from 'vue3-toastify'
 import 'vue3-toastify/dist/index.css'
 import './styles/main.css'
+import { basePath } from './utils/basePath'
 
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 axios.defaults.withCredentials = true
 axios.defaults.xsrfCookieName = 'csrf-token'
 axios.defaults.xsrfHeaderName = 'x-csrf-token'

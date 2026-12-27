@@ -211,6 +211,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import axios from 'axios'
+import { basePath } from '@/utils/basePath'
 import { toast } from 'vue3-toastify'
 import AppButton from './ui/AppButton.vue'
 import AppModal from './ui/AppModal.vue'
@@ -255,7 +256,7 @@ function requestClose() {
   }
 }
 
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 const imageUrl = computed(() => `${baseUrl}/api/admin/events/${props.eventId}/frames/${draftFrame.value.id}/image?t=${Date.now()}`)
 
 const saving = ref(false)

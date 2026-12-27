@@ -37,10 +37,11 @@
 </template>
 
 <script setup lang="ts">
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 import { computed, ref } from 'vue'
 import QRCode from 'qrcode'
 import { usePhotosStore } from '../stores/photos'
+import { basePath } from '@/utils/basePath'
 
 const props = defineProps<{
   photo: { id: string; url: string; timestamp: string; sessionId?: string; frameName?: string; size?: number }
@@ -66,7 +67,7 @@ const downloadUrl = computed(() => {
 })
 
 async function sharePhoto() {
-  const url = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '') + props.photo.url
+  const url = window.location.origin + basePath + props.photo.url
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Booth Photo', url })
@@ -94,7 +95,7 @@ async function shareSessionLink() {
 async function showQr() {
   showQrCode.value = !showQrCode.value
   if (showQrCode.value) {
-    const qrUrl = window.location.origin + import.meta.env.BASE_URL.replace(/\/$/, '') + props.photo.url
+    const qrUrl = window.location.origin + basePath + props.photo.url
     currentQrLink.value = qrUrl
     qrDataUrl.value = await QRCode.toDataURL(qrUrl, {
       width: 250,

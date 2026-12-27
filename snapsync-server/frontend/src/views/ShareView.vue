@@ -180,10 +180,11 @@
 </template>
 
 <script setup lang="ts">
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import axios from 'axios'
+import { basePath } from '@/utils/basePath'
 import { formatDateTime } from '@/utils/dateFormat'
 
 interface SessionPhoto {

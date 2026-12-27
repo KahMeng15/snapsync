@@ -189,7 +189,7 @@
 </template>
 
 <script setup lang="ts">
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
@@ -202,6 +202,7 @@ import SessionViewer from '../components/SessionViewer.vue'
 import AppTopNav from '../components/ui/AppTopNav.vue'
 import AppPageLayout from '../components/ui/AppPageLayout.vue'
 import axios from 'axios'
+import { basePath } from '@/utils/basePath'
 import { toast } from 'vue3-toastify'
 
 const route = useRoute()

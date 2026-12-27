@@ -4,7 +4,7 @@ import fs from 'fs/promises'
 import sharp from 'sharp'
 const archiver = require('archiver')
 import { v4 as uuidv4 } from 'uuid'
-import { config, logger, getEvent, getPhotoSessionByShareId, getPhotoSession, getSessionUploadStatus, getSessionDimensions, getOrCreateEventShareToken, getEventIdByShareToken, getEventByOtp, getActiveFrames, generateSignedUrl, verifySignedUrl, shareRateLimiter } from '@snapsync/shared'
+import { config, logger, getEvent, getPhotoSessionByShareId, getPhotoSession, getSessionUploadStatus, getSessionDimensions, getOrCreateEventShareToken, getEventIdByShareToken, getEventByOtp, getActiveFrames, generateSignedUrl, verifySignedUrl, shareRateLimiter, getShareApiBasePath } from '@snapsync/shared'
 import { UAParser } from 'ua-parser-js'
 
 const router = Router()
@@ -154,9 +154,9 @@ router.get('/:token', async (req: Request, res: Response) => {
             id: idToUse,
             frameId,
             frameName,
-            url: generateSignedUrl(token, idToUse, 3600, '/snapsync/api/share'),
-            thumbnail: thumbExists ? generateSignedUrl(token, thumbIdToUse, 3600, '/snapsync/api/share') : null,
-            downloadUrl: jpegExists ? generateSignedUrl(token, jpegIdToUse, 3600, '/snapsync/api/share') : generateSignedUrl(token, idToUse, 3600, '/snapsync/api/share'),
+            url: generateSignedUrl(token, idToUse, 3600, getShareApiBasePath()),
+            thumbnail: thumbExists ? generateSignedUrl(token, thumbIdToUse, 3600, getShareApiBasePath()) : null,
+            downloadUrl: jpegExists ? generateSignedUrl(token, jpegIdToUse, 3600, getShareApiBasePath()) : generateSignedUrl(token, idToUse, 3600, getShareApiBasePath()),
             size: stat.size,
             width: matchingFrame?.config?.canvasWidth || 0,
             height: matchingFrame?.config?.canvasHeight || 0,
@@ -195,9 +195,9 @@ router.get('/:token', async (req: Request, res: Response) => {
           const sessionDim = getSessionDimensions(isSessionToken ? sessionFilter : extractSessionId(name) || '')
           return {
             id: idToUse,
-            url: generateSignedUrl(token, idToUse, 3600, '/snapsync/api/share'),
-            thumbnail: thumbExists ? generateSignedUrl(token, thumbIdToUse, 3600, '/snapsync/api/share') : null,
-            downloadUrl: generateSignedUrl(token, idToUse, 3600, '/snapsync/api/share'),
+            url: generateSignedUrl(token, idToUse, 3600, getShareApiBasePath()),
+            thumbnail: thumbExists ? generateSignedUrl(token, thumbIdToUse, 3600, getShareApiBasePath()) : null,
+            downloadUrl: generateSignedUrl(token, idToUse, 3600, getShareApiBasePath()),
             size: stat.size,
             width: sessionDim.width,
             height: sessionDim.height,

@@ -81,6 +81,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { usePhotosStore } from '../stores/photos'
+import { basePath } from '@/utils/basePath'
 import { useWebSocket } from '../composables/useWebSocket'
 import ControlPanel from '../components/ControlPanel.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
@@ -119,7 +120,7 @@ onMounted(async () => {
   socket.on('new-media', async (data: any) => {
     await photosStore.fetchSessions()
     if (data.results) {
-      const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+      const baseUrl = basePath
       data.results.forEach((r: any) => {
         photosStore.addPhoto({
           id: r.output || r.thumbnail,

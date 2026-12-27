@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { getShareBaseUrl } from '../utils/basePath'
 
 export interface Event {
   id: string
@@ -132,8 +133,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
   async function createShareLink(eventId: string): Promise<string> {
     const { data } = await axios.post('/api/admin/share/create', { eventId })
-    const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
-    const shareBaseUrl = (window as any).__env__?.VITE_SHARE_BASE_URL || import.meta.env.VITE_SHARE_BASE_URL || (`${window.location.origin}${baseUrl}/share`)
+    const shareBaseUrl = getShareBaseUrl()
     return `${shareBaseUrl}/${data.token}`
   }
 
@@ -170,8 +170,7 @@ export const usePhotosStore = defineStore('photos', () => {
   }
 
   function triggerQrCode(photo: Photo) {
-    const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
-    qrUrl.value = `${window.location.origin}${baseUrl}/api/photos/${photo.id}`
+    qrUrl.value = `${window.location.origin}${basePath}/api/photos/${photo.id}`
     showQrCode.value = true
   }
 

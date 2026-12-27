@@ -92,11 +92,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { basePath } from '@/utils/basePath'
 import draggable from 'vuedraggable'
 import { toast } from 'vue3-toastify'
 import FrameEditor from './FrameEditor.vue'
 
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 
 const props = defineProps<{ eventId: string }>()
 const emit = defineEmits<{ (e: 'edit', frame: any): void }>()

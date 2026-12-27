@@ -1,6 +1,7 @@
 import { ref, onUnmounted } from 'vue'
 import { io, Socket } from 'socket.io-client'
 import { useAuthStore } from '../stores/auth'
+import { basePath } from '../utils/basePath'
 
 export function useWebSocket() {
   const ws = ref<Socket | null>(null)
@@ -11,7 +12,7 @@ export function useWebSocket() {
 
     const auth = useAuthStore()
     if (!auth.accessToken) return
-    const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
+    const socketBasePath = basePath
     const socketUrl = `${window.location.protocol}//${window.location.host}`
     const socket = io(socketUrl, {
       path: `${basePath}/socket.io`,

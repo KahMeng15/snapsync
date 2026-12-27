@@ -1,6 +1,10 @@
 declare const projectRoot: string;
 export { projectRoot };
 export declare function parseDurationMs(duration: string | number | undefined, fallbackMs: number): number;
+export declare function getOperatorBasePath(): string;
+export declare function getShareBaseUrl(): string;
+export declare function getShareBasePath(): string;
+export declare function getShareApiBasePath(): string;
 export declare const config: {
     port: number;
     nodeEnv: string;

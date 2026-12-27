@@ -27,6 +27,50 @@ export function parseDurationMs(duration: string | number | undefined, fallbackM
   }
 }
 
+// Public URL of the operator page (e.g. https://kmeng.undo.it/apps/snapsync/operator).
+// Only the path matters at runtime (asset prefixes, service worker scope, SPA fallback).
+// Legacy var OPERATOR_BASE_PATH is read as a fallback for migration.
+export function getOperatorBasePath(): string {
+  const raw = process.env.OPERATOR_BASE_URL || process.env.OPERATOR_BASE_PATH || ''
+  try {
+    const p = new URL(raw).pathname.replace(/\/+$/, '')
+    return p
+  } catch {
+    return raw.replace(/\/+$/, '')
+  }
+}
+
+// Public URL of the share page (e.g. https://kmeng.undo.it/apps/snapsync/share).
+// Legacy vars VITE_SHARE_BASE_URL / SHARE_BASE_PATH are read as fallbacks for migration.
+export function getShareBaseUrl(): string {
+  if (process.env.SHARE_BASE_URL) return process.env.SHARE_BASE_URL
+  if (process.env.VITE_SHARE_BASE_URL) return process.env.VITE_SHARE_BASE_URL
+  if (process.env.SHARE_BASE_PATH) {
+    return `http://localhost:${process.env.PORT || '3001'}${process.env.SHARE_BASE_PATH}`
+  }
+  return 'http://localhost:3001/snapsync/share'
+}
+
+// Mount path of the share server WITHOUT the /share segment (e.g. /apps/snapsync),
+// since the share app serves its UI at ${basePath}/share itself.
+export function getShareBasePath(): string {
+  try {
+    let p = new URL(getShareBaseUrl()).pathname.replace(/\/+$/, '')
+    p = p.replace(/\/share$/i, '') || '/'
+    return p === '/' ? '' : p
+  } catch {
+    return ''
+  }
+}
+
+// Mount path of the share API *inside* the /share segment (e.g. /apps/snapsync/share/api/share).
+// The share server mounts its API at both ${basePath}/api/share and ${basePath}/share/api/share,
+// so the under-/share form works even when a proxy only forwards /share (no nginx change needed).
+export function getShareApiBasePath(): string {
+  const base = getShareBasePath()
+  return `${base}/share/api/share`
+}
+
 export const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',

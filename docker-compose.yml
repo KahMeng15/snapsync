@@ -11,6 +11,7 @@ services:
       PORT: 3000
       STORAGE_ROOT: /app
       TZ: ${TZ:-Asia/Kuala_Lumpur}
+      OPERATOR_BASE_URL: ${OPERATOR_BASE_URL:-}
     volumes:
       - ./storage/photos:/app/storage/photos
       - ./storage/frames:/app/storage/frames
@@ -35,6 +36,9 @@ services:
       PORT: 3001
       STORAGE_ROOT: /app
       TZ: ${TZ:-Asia/Kuala_Lumpur}
+      SHARE_BASE_URL: ${SHARE_BASE_URL:-http://localhost:3001/snapsync/share}
+      # Internal URL the share service uses to reach the server service (docker network name)
+      ADMIN_INTERNAL_URL: http://snapsync-server:3000
     volumes:
       - ./storage/photos:/app/storage/photos:ro
       - ./storage/frames:/app/storage/frames:ro

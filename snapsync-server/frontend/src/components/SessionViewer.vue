@@ -265,12 +265,13 @@
 </template>
 
 <script setup lang="ts">
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
+const baseUrl = basePath
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import AppButton from './ui/AppButton.vue'
 import AppModal from './ui/AppModal.vue'
 import QRCode from 'qrcode'
 import axios from 'axios'
+import { basePath, getShareBaseUrl } from '@/utils/basePath'
 import { toast } from 'vue3-toastify'
 import { usePhotosStore } from '../stores/photos'
 import type { PhotoSession } from '../stores/photos'
@@ -305,7 +306,7 @@ const showManageSharesModal = ref(false)
 const shares = ref<any[]>([])
 
 const origin = window.location.origin
-const shareBaseUrl = (window as any).__env__?.VITE_SHARE_BASE_URL || import.meta.env.VITE_SHARE_BASE_URL || (origin + baseUrl + '/share')
+const shareBaseUrl = getShareBaseUrl()
 
 const activeFrames = ref<any[]>([])
 const selectedFrameId = ref<string>('')

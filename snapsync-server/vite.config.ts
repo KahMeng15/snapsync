@@ -54,7 +54,9 @@ export default defineConfig({
   ],
   root: './frontend',
   envDir: '../..',
-  base: process.env.VITE_BASE_URL || '/',
+  // Relative base: lazy-loaded chunks (e.g. auth-*.js) resolve next to index.html,
+  // so the app works under any mount path (OPERATOR_BASE_URL) without rebuilding.
+  base: process.env.VITE_BASE_URL || './',
   build: {
     outDir: '../public',
     emptyOutDir: true,

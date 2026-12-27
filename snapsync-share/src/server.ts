@@ -9,7 +9,7 @@ import cors from 'cors'
 import path from 'path'
 import fs from 'fs'
 
-import { config, logger, shareRateLimiter } from '@snapsync/shared'
+import { config, logger, shareRateLimiter, getShareBasePath } from '@snapsync/shared'
 import shareRoutes from './routes/share'
 
 const app = express()
@@ -25,9 +25,14 @@ const corsOptions = {
 app.use(cors(corsOptions))
 app.use(shareRateLimiter as any)
 
-const basePath = '/snapsync'
+// Mount path of the share app, derived from SHARE_BASE_URL (e.g. https://host/apps/snapsync/share → /apps/snapsync).
+// Legacy SHARE_BASE_PATH is still honored via getShareBasePath()'s fallback.
+const basePath = getShareBasePath()
 
 app.use(`${basePath}/api/share`, shareRateLimiter as any, shareRoutes as any)
+// Also mounted under the /share segment itself, so everything the guest app needs
+// lives inside <basePath>/share/... and proxies only need to forward that one path.
+app.use(`${basePath}/share/api/share`, shareRateLimiter as any, shareRoutes as any)
 
 // Resolve path to docs/index.html
 function getDocsPath(): string {
@@ -43,7 +48,7 @@ function getDocsPath(): string {
   return candidates.find(p => fs.existsSync(p)) || path.resolve(process.cwd(), 'docs/index.html')
 }
 
-// Redirect root / to /snapsync/
+// Redirect root / to the share basePath
 app.get('/', (req, res) => {
   res.redirect(`${basePath}/`)
 })
@@ -53,7 +58,7 @@ app.get([`${basePath}/share`, `${basePath}/share/`], (req, res) => {
   res.redirect(`${basePath}/`)
 })
 
-// Serve documentation / landing page at /snapsync and /snapsync/
+// Serve documentation / landing page at the share basePath
 app.get([basePath, `${basePath}/`], (req, res) => {
   res.sendFile(getDocsPath())
 })
@@ -64,13 +69,28 @@ const publicPath = [
   path.resolve(__dirname, '../../public'),
 ].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'public')
 
+// Rewrite built-in paths in index.html for the configured base path and expose it to the frontend script
+function sendIndex(res: express.Response) {
+  fs.readFile(path.join(publicPath, 'index.html'), 'utf8', (err, html) => {
+    if (err) {
+      res.status(500).send('Internal Server Error')
+      return
+    }
+    const rewritten = html
+      .replace(/\/snapsync\/share\/app\.js/g, `${basePath}/share/app.js`)
+      .replace('</head>', `<script>window.__BASE_PATH__ = ${JSON.stringify(basePath)}</script></head>`)
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+    res.send(rewritten)
+  })
+}
+
 app.use(`${basePath}/share`, express.static(publicPath, { index: false }))
 
 app.get(`${basePath}/share/*`, (req, res) => {
-  res.sendFile(path.join(publicPath, 'index.html'))
+  sendIndex(res)
 })
 
-const port = 3001
+const port = parseInt(process.env.PORT || '3001', 10)
 const server = http.createServer(app)
 
 server.listen(port, () => {

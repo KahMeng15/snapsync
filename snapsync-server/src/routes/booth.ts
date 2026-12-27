@@ -3,7 +3,7 @@ import multer from 'multer'
 import path from 'path'
 import fs from 'fs/promises'
 import { v4 as uuidv4 } from 'uuid'
-import { config, resolveMessages, getGlobalSettings, updateSessionShareTitle } from '@snapsync/shared'
+import { config, resolveMessages, getGlobalSettings, updateSessionShareTitle, getShareBaseUrl } from '@snapsync/shared'
 import { logger } from '@snapsync/shared'
 import { boothAuthMiddleware, authMiddleware, checkOtpRateLimit, recordFailedOtpAttempt } from '../middleware/authMiddleware'
 import { io, operatorSubscriptions } from '../server'
@@ -58,7 +58,7 @@ router.post('/session/reserve', boothAuthMiddleware, async (req: Request, res: R
     const sessionId = rawSessionId
     const eventId = (req as any).eventId
     const shareId = reservePhotoSession(sessionId, eventId)
-    const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `${req.protocol}://${req.get('host')}/share`);
+    const baseUrl = getShareBaseUrl()
     const shareUrl = `${baseUrl.replace(/\/$/, '')}/${shareId}`
 
     const io = req.app.get('io')
@@ -515,7 +515,7 @@ router.post('/email-session', async (req: Request, res: Response) => {
   const globalDefaults = getGlobalEmailDefaults()
   const template = resolveEmailContent(event, globalDefaults)
 
-  const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `${req.protocol}://${req.get('host')}/share`);
+  const baseUrl = getShareBaseUrl()
   const shareUrl = `${baseUrl.replace(/\/$/, '')}/${shareId}`
 
   try {

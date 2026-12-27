@@ -6,7 +6,7 @@ import fs from 'fs/promises'
 import os from 'os'
 import sharp from 'sharp'
 import type { Metadata } from 'sharp'
-import { config } from '@snapsync/shared'
+import { config, getShareBaseUrl } from '@snapsync/shared'
 import { logger } from '@snapsync/shared'
 import { jobQueue } from '../queue'
 import { pendingCommands } from './booth'
@@ -1714,7 +1714,7 @@ router.get('/events/:eventId/sessions/:sessionId/emails', async (req: Request, r
   try {
     const emails = getEmailSendsBySession(req.params.sessionId)
     
-    const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `${req.protocol}://${req.get('host')}/share`);
+    const baseUrl = getShareBaseUrl()
     
     const mapped = emails.map(e => ({
       id: e.id,
@@ -1787,7 +1787,7 @@ router.post('/events/:eventId/sessions/:sessionId/email', async (req: Request, r
     const globalDefaults = getGlobalEmailDefaults()
     const template = resolveEmailContent(event, globalDefaults)
 
-    const baseUrl = process.env.VITE_SHARE_BASE_URL || (process.env.SHARE_BASE_URL ? `${process.env.SHARE_BASE_URL.replace(/\/$/, '')}/share` : `${req.protocol}://${req.get('host')}/share`);
+    const baseUrl = getShareBaseUrl()
     const shareUrl = `${baseUrl.replace(/\/$/, '')}/${shareId}`
 
     const { getSessionPhotoAttachments } = await import('../utils/email')
