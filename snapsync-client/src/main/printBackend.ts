@@ -85,6 +85,12 @@ export interface PrintOptions {
   margins: { top: number; right: number; bottom: number; left: number } // mm
   copies: number
   colorMode: 'color' | 'grayscale'
+  /** Tier 1: print quality hint */
+  quality?: 'draft' | 'normal' | 'high'
+  /** Tier 1: borderless printing (no hardware margins, driver permitting) */
+  borderless?: boolean
+  /** Tier 2: raw driver options passed verbatim as `lp -o key=value` (macOS); best-effort on Windows */
+  advancedOptions?: Record<string, string>
 }
 
 /**
@@ -106,12 +112,28 @@ async function printViaCups(opts: PrintOptions): Promise<string> {
   if (opts.fit === 'contain') args.push('-o', 'fit-to-page')
   if (opts.colorMode === 'grayscale') args.push('-o', 'ColorModel=Gray')
   else args.push('-o', 'ColorModel=RGB')
+  // Tier 1: quality + borderless (portable CUPS options where the driver supports them)
+  if (opts.quality === 'draft') args.push('-o', 'cupsPrintQuality=3')
+  else if (opts.quality === 'high') args.push('-o', 'cupsPrintQuality=600')
+  if (opts.borderless === true) {
+    args.push('-o', 'Borderless=On') // common vendor option; ignored harmlessly if unsupported
+    // Full-bleed media without hardware margins
+    args.push('-o', 'media=Custom.' + Math.round(size.width * 10) + 'x' + Math.round(size.height * 10) + 'mm.Fullbleed')
+  }
   const m = opts.margins
   if (m.top || m.right || m.bottom || m.left) {
     args.push('-o', `page-top=${mmToIn(m.top)}`)
     args.push('-o', `page-right=${mmToIn(m.right)}`)
     args.push('-o', `page-bottom=${mmToIn(m.bottom)}`)
     args.push('-o', `page-left=${mmToIn(m.left)}`)
+  }
+  // Tier 2: raw driver options verbatim (last so they can override the above)
+  if (opts.advancedOptions) {
+    for (const [k, v] of Object.entries(opts.advancedOptions)) {
+      if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(k) && typeof v === 'string') {
+        args.push('-o', v === '' ? k : `${k}=${v}`)
+      }
+    }
   }
   args.push('--') // end of options
   args.push(opts.imagePath)
@@ -142,7 +164,7 @@ async function printViaElectron(opts: PrintOptions): Promise<string> {
           copies: Math.max(1, Math.min(20, opts.copies)),
           deviceName: opts.printerName || undefined,
           color: opts.colorMode === 'grayscale' ? false : true,
-          margins: { marginType: 'printableArea' },
+          margins: opts.borderless === true ? { marginType: 'none' } : { marginType: 'printableArea' },
           // Chromium page size is in microns
           pageSize: { width: Math.round(size.width * 1000), height: Math.round(size.height * 1000) } as any,
         },
@@ -160,4 +182,89 @@ async function printViaElectron(opts: PrintOptions): Promise<string> {
 
 export function getDefaultPrinterName(printers: PrinterInfo[]): string | undefined {
   return printers.find(p => p.isDefault)?.name
+}
+
+// ---------------------------------------------------------------------------
+// Tier 3: dynamic printer option discovery
+// ---------------------------------------------------------------------------
+
+export interface PrinterOption {
+  name: string
+  label: string
+  values: string[]
+  default: string
+}
+
+interface LpoptionsLine {
+  name: string
+  label: string
+  values: string[]
+  default: string
+}
+
+/** Parse `lpoptions -p <printer> -l` lines of form `name/Label: v1 v2 *default` */
+function parseLpoptions(out: string): PrinterOption[] {
+  const opts: PrinterOption[] = []
+  for (const line of out.split('\n')) {
+    const m = line.match(/^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\/([^:]+):\s*(.+)$/)
+    if (!m) continue
+    const [, name, label, rest] = m
+    const values: string[] = []
+    let def = ''
+    for (const tok of rest.trim().split(/\s+/)) {
+      if (tok.startsWith('*')) def = tok.slice(1)
+      else values.push(tok)
+    }
+    // lpoptions lists all values including the default; ensure the default is in values
+    if (def && !values.includes(def)) values.unshift(def)
+    opts.push({ name, label: label.trim(), values, default: def || values[0] || '' })
+  }
+  return opts
+}
+
+/** Best-effort, sanitized JSON extraction from PowerShell output (Windows). */
+function parsePowerShellOptions(out: string): PrinterOption[] {
+  // Get-PrintConfiguration returns objects like PrintSchemaOptionName etc. This is
+  // inherently driver-dependent; extract what looks like name: [values] lines.
+  const opts: PrinterOption[] = []
+  for (const line of out.split('\n')) {
+    const m = line.match(/^\s*([A-Za-z0-9][A-Za-z0-9._-]{1,40})\s*:\s*(.+)$/)
+    if (!m) continue
+    const name = m[1]
+    if (['Name', 'PrinterName', 'ComputerName', 'DriverName', 'PortName', 'Datatype', 'Description', 'Caption'].includes(name)) continue
+    const rawValues = m[2].split(/[{},\s]+/).map(s => s.trim()).filter(s => s && s !== '{}' && !s.startsWith('PS-'))
+    if (!rawValues.length) continue
+    opts.push({ name, label: name, values: rawValues, default: rawValues[0] })
+  }
+  return opts.slice(0, 40)
+}
+
+/** Discover a printer's driver-supported options (Tier 3). macOS: CUPS lpoptions; Windows: PowerShell. */
+export async function listPrinterOptions(printerName: string): Promise<PrinterOption[]> {
+  if (process.platform === 'darwin') {
+    try {
+      const out = await run('lpoptions', ['-p', printerName, '-l'])
+      return parseLpoptions(out)
+    } catch {
+      return []
+    }
+  }
+  if (process.platform === 'win32') {
+    try {
+      // execFile doesn't run powershell directly with quoting issues; spawn via powershell -Command
+      const out = await new Promise<string>((resolve, reject) => {
+        execFile('powershell.exe', [
+          '-NoProfile', '-NonInteractive', '-Command',
+          `Get-PrintConfiguration -PrinterName "${printerName.replace(/"/g, '')}" | Format-List`,
+        ], { timeout: 20000 }, (err, stdout, stderr) => {
+          if (err && !stdout) reject(new Error(stderr || err.message))
+          else resolve(stdout)
+        })
+      })
+      return parsePowerShellOptions(out)
+    } catch {
+      return []
+    }
+  }
+  return []
 }

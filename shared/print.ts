@@ -15,6 +15,12 @@ export interface PrintLayoutPreset {
   margins: { top: number; right: number; bottom: number; left: number }
   /** Optional cut lines (mm from top edge of paper) for multi-image sheets */
   cutLines?: number[]
+  /** Print quality (Tier 1). Undefined = printer driver default */
+  quality?: 'draft' | 'normal' | 'high'
+  /** Print without margins / to paper edge, when the driver supports it (Tier 1) */
+  borderless?: boolean
+  /** Raw driver options passed verbatim to the OS print layer (Tier 2), e.g. { CNIJMediaType: 'PhotoPaperPlusGlossyII' }. macOS: `lp -o key=value`; Windows: best-effort mapping, otherwise ignored */
+  advancedOptions?: Record<string, string>
 }
 
 export interface PrintSettings {
@@ -68,6 +74,9 @@ export function parsePrintSettings(raw: unknown): PrintSettings {
           left: clampNum(p.margins?.left, 0, 50, 0),
         },
         cutLines: Array.isArray(p.cutLines) ? p.cutLines.map((n: any) => clampNum(n, 0, 500, 0)) : undefined,
+        quality: p.quality === 'draft' || p.quality === 'high' ? p.quality : p.quality === 'normal' ? 'normal' : undefined,
+        borderless: p.borderless === true ? true : p.borderless === false ? false : undefined,
+        advancedOptions: sanitizeAdvancedOptions(p.advancedOptions),
       })) as PrintLayoutPreset[]
     : DEFAULT_PRINT_SETTINGS.presets
   return {
@@ -86,6 +95,18 @@ export function parsePrintSettings(raw: unknown): PrintSettings {
 
 function safeParse(s: string): unknown {
   try { return JSON.parse(s) } catch { return null }
+}
+
+/** Keep only plain-string keys/values for raw driver option pass-through */
+function sanitizeAdvancedOptions(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof k === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(k) && typeof v === 'string') {
+      out[k] = v
+    }
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 function clampNum(v: unknown, min: number, max: number, fallback: number): number {

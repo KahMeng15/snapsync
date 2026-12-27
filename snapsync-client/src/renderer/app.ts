@@ -145,6 +145,7 @@ declare global {
       // Printing
       // ----------------------------------------------------------------
       listPrinters: () => Promise<Array<{ name: string; isDefault: boolean; status: string }>>
+      listPrinterOptions: (printerName: string) => Promise<Array<{ name: string; label: string; values: string[]; default: string }>>
       printPhotos: (payload: {
         images: Array<{ imagePath: string; sessionId: string; frameName?: string }>
         presetId?: string

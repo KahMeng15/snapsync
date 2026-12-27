@@ -297,6 +297,11 @@ io.on('connection', (socket) => {
       forwardToBooth(eventId, { type: 'request-printers' })
     })
 
+    socket.on('request-printer-options', (data: { eventId: string; printerName: string }) => {
+      if (!data?.printerName) return
+      forwardToBooth(data.eventId, { type: 'request-printer-options', printerName: String(data.printerName) })
+    })
+
     socket.on('update-booth-config', (data: { eventId: string, config: any }) => {
       forwardToBooth(data.eventId, { type: 'update-config', config: data.config })
     })
@@ -561,6 +566,19 @@ io.on('connection', (socket) => {
       if (subs) {
         for (const sid of subs) {
           io.to(sid).emit('booth-printers', { eventId, printers: Array.isArray(data?.printers) ? data.printers : [] })
+        }
+      }
+    })
+
+    socket.on('printer-options', (data: { printerName: string; options: any[] }) => {
+      const subs = operatorSubscriptions.get(eventId)
+      if (subs) {
+        for (const sid of subs) {
+          io.to(sid).emit('printer-options', {
+            eventId,
+            printerName: typeof data?.printerName === 'string' ? data.printerName : '',
+            options: Array.isArray(data?.options) ? data.options : [],
+          })
         }
       }
     })

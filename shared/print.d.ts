@@ -16,6 +16,12 @@ export interface PrintLayoutPreset {
     };
     /** Optional cut lines (mm from top edge of paper) for multi-image sheets */
     cutLines?: number[];
+    /** Print quality (Tier 1). Undefined = printer driver default */
+    quality?: 'draft' | 'normal' | 'high';
+    /** Print without margins / to paper edge, when the driver supports it (Tier 1) */
+    borderless?: boolean;
+    /** Raw driver options passed verbatim to the OS print layer (Tier 2), e.g. { CNIJMediaType: 'PhotoPaperPlusGlossyII' }. macOS: `lp -o key=value`; Windows: best-effort mapping, otherwise ignored */
+    advancedOptions?: Record<string, string>;
 }
 export interface PrintSettings {
     enabled: boolean;

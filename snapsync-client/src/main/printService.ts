@@ -91,15 +91,35 @@ export class PrintService {
 
   private resolveOptions(job: PrintJob): PrintOptions {
     const s = this.settings
+    // Find the preset matching this job (presetId -> presetByPaperSize -> defaultPresetId)
+    const presets: any[] = Array.isArray(s?.presets) ? s!.presets : []
+    const presetId = job.preset_id
+      || s?.presetByPaperSize?.[job.paper_size]
+      || s?.defaultPresetId
+    const preset = presets.find((p: any) => p?.id === presetId) ?? presets.find((p: any) => p?.id === s?.defaultPresetId)
+    // Merge settings-level and preset-level advancedOptions (preset wins)
+    const advancedOptions: Record<string, string> = {}
+    if (s?.advancedOptions && typeof s.advancedOptions === 'object') Object.assign(advancedOptions, s.advancedOptions)
+    if (preset?.advancedOptions && typeof preset.advancedOptions === 'object') Object.assign(advancedOptions, preset.advancedOptions)
     return {
       imagePath: job.image_path,
       printerName: s?.printerMode === 'named' ? (job.paper_size === '2x6' ? s?.printerNameStrip || s?.printerName : s?.printerName) : undefined,
       paperSize: job.paper_size || '4x6',
-      fit: 'contain',
-      align: 'center',
-      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      fit: preset?.fit === 'cover' ? 'cover' : 'contain',
+      align: preset?.align === 'top' ? 'top' : 'center',
+      margins: preset?.margins && typeof preset.margins === 'object'
+        ? {
+            top: Number(preset.margins.top) || 0,
+            right: Number(preset.margins.right) || 0,
+            bottom: Number(preset.margins.bottom) || 0,
+            left: Number(preset.margins.left) || 0,
+          }
+        : { top: 0, right: 0, bottom: 0, left: 0 },
       copies: job.copies,
       colorMode: s?.colorMode ?? 'color',
+      quality: preset?.quality,
+      borderless: preset?.borderless,
+      advancedOptions: Object.keys(advancedOptions).length ? advancedOptions : undefined,
     }
   }
 }

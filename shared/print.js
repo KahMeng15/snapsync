@@ -38,6 +38,9 @@ function parsePrintSettings(raw) {
                 left: clampNum(p.margins?.left, 0, 50, 0),
             },
             cutLines: Array.isArray(p.cutLines) ? p.cutLines.map((n) => clampNum(n, 0, 500, 0)) : undefined,
+            quality: p.quality === 'draft' || p.quality === 'high' ? p.quality : p.quality === 'normal' ? 'normal' : undefined,
+            borderless: p.borderless === true ? true : p.borderless === false ? false : undefined,
+            advancedOptions: sanitizeAdvancedOptions(p.advancedOptions),
         }))
         : exports.DEFAULT_PRINT_SETTINGS.presets;
     return {
@@ -60,6 +63,18 @@ function safeParse(s) {
     catch {
         return null;
     }
+}
+/** Keep only plain-string keys/values for raw driver option pass-through */
+function sanitizeAdvancedOptions(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+        if (typeof k === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(k) && typeof v === 'string') {
+            out[k] = v;
+        }
+    }
+    return Object.keys(out).length ? out : undefined;
 }
 function clampNum(v, min, max, fallback) {
     const n = typeof v === 'number' && isFinite(v) ? v : fallback;

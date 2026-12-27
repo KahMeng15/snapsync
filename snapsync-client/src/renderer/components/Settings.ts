@@ -184,6 +184,16 @@ export class Settings {
             boothSocket.emit('booth-printers', { printers: printers.map((p: any) => p.name) })
           }
         }).catch(() => {})
+      } else if (cmd.type === 'request-printer-options') {
+        window.snapsync?.listPrinterOptions(cmd.printerName).then((options) => {
+          if (boothSocket?.connected) {
+            boothSocket.emit('printer-options', { printerName: cmd.printerName, options: options || [] })
+          }
+        }).catch(() => {
+          if (boothSocket?.connected) {
+            boothSocket.emit('printer-options', { printerName: cmd.printerName, options: [] })
+          }
+        })
       } else if (cmd.type === 'update-config') {
         if (cmd.config) {
           console.log('[booth] Applying remote config update:', cmd.config)
@@ -938,7 +948,110 @@ export class Settings {
       { value: 'preset-a4', label: 'A4 Sheet' }
     ], ps.defaultPresetId || 'preset-4x6', (v) => { ps.defaultPresetId = v }, false))
 
+    // Tier 1: print quality
+    box.appendChild(mkSelectRow('Print quality', [
+      { value: '', label: 'Driver default' },
+      { value: 'draft', label: 'Draft (fast)' },
+      { value: 'normal', label: 'Normal' },
+      { value: 'high', label: 'High (best)' }
+    ], ps.quality || '', (v) => { ps.quality = v || undefined }, true))
+
+    // Tier 1: borderless
+    box.appendChild(mkToggleRow('Borderless printing', ps.borderless === true, (on) => { ps.borderless = on ? true : undefined }, false))
+
+    // Tier 2: raw driver options editor (one key=value per line)
+    const advRow = document.createElement('div')
+    advRow.style.cssText = 'padding: 0.75rem 1rem; background: var(--color-surface-alt); border-top: 1px solid var(--color-border);'
+    const advLbl = document.createElement('label')
+    advLbl.textContent = 'Advanced driver options'
+    advLbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; display: block; margin-bottom: 0.375rem;'
+    advRow.appendChild(advLbl)
+    const advHint = document.createElement('div')
+    advHint.textContent = 'Raw key=value options sent to the printer driver, one per line (e.g. CNIJMediaType=PhotoPaperPlusGlossyII). Applies to the default preset.'
+    advHint.style.cssText = 'font-size: 0.6875rem; color: var(--color-text-muted); margin-bottom: 0.5rem; line-height: 1.35;'
+    advRow.appendChild(advHint)
+    const advTextarea = document.createElement('textarea')
+    const advToText = (obj: any) => Object.entries(obj || {}).map(([k, v]) => `${k}=${v}`).join('\n')
+    advTextarea.value = advToText(ps.advancedOptions)
+    advTextarea.rows = 3
+    advTextarea.placeholder = 'KEY=value'
+    advTextarea.style.cssText = 'width: 100%; box-sizing: border-box; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-text); font-size: 0.75rem; font-family: monospace; outline: none; resize: vertical;'
+    advTextarea.addEventListener('change', () => {
+      const obj: Record<string, string> = {}
+      for (const line of advTextarea.value.split('\n')) {
+        const m = line.trim().match(/^([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(.*)$/)
+        if (m) obj[m[1]] = m[2].trim()
+      }
+      ps.advancedOptions = Object.keys(obj).length ? obj : undefined
+      this.markDirty()
+    })
+    advRow.appendChild(advTextarea)
+    box.appendChild(advRow)
+
     section.appendChild(box)
+
+    // Tier 3: dynamic printer options discovered from the driver
+    const tier3Box = document.createElement('div')
+    tier3Box.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; margin-top: 0.5rem;'
+    const tier3Header = document.createElement('div')
+    tier3Header.style.cssText = 'display: flex; padding: 0.75rem 1rem; align-items: center; justify-content: space-between; background: var(--color-surface);'
+    const tier3Title = document.createElement('div')
+    tier3Title.textContent = 'Printer driver options'
+    tier3Title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub);'
+    tier3Header.appendChild(tier3Title)
+    const tier3LoadBtn = document.createElement('button')
+    tier3LoadBtn.textContent = 'Load options'
+    tier3LoadBtn.style.cssText = 'padding: 0.3125rem 0.625rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.75rem; font-weight: 600; cursor: pointer;'
+    tier3Header.appendChild(tier3LoadBtn)
+    tier3Box.appendChild(tier3Header)
+    const tier3Hint = document.createElement('div')
+    tier3Hint.textContent = 'Reads the options your printer driver actually supports (paper type, colour matching, resolution...) and shows them as dropdowns.'
+    tier3Hint.style.cssText = 'padding: 0.5rem 1rem 0.75rem; font-size: 0.6875rem; color: var(--color-text-muted); line-height: 1.35; background: var(--color-surface);'
+    tier3Box.appendChild(tier3Hint)
+    const tier3Rows = document.createElement('div')
+    tier3Box.appendChild(tier3Rows)
+    section.appendChild(tier3Box)
+
+    tier3LoadBtn.addEventListener('click', async () => {
+      const printer = ps.printerMode === 'named' ? ps.printerName : ''
+      if (!printer) {
+        tier3Hint.textContent = 'Select a specific printer above first (not "System default").'
+        return
+      }
+      tier3LoadBtn.disabled = true
+      tier3LoadBtn.textContent = 'Reading...'
+      try {
+        const options = (await window.snapsync?.listPrinterOptions(printer)) || []
+        tier3Rows.innerHTML = ''
+        if (!options.length) {
+          tier3Hint.textContent = `No options reported for "${printer}". (Windows printers may expose fewer options.)`
+          return
+        }
+        tier3Hint.textContent = `Options reported by "${printer}" — changes below are written into the advanced options above.`
+        for (const opt of options) {
+          const current = ps.advancedOptions?.[opt.name] ?? ''
+          tier3Rows.appendChild(mkSelectRow(
+            opt.label || opt.name,
+            [{ value: '', label: 'Driver default' }, ...opt.values.map((v) => ({ value: v, label: v === opt.default ? `${v} (default)` : v }))],
+            current,
+            (v) => {
+              if (!ps.advancedOptions) ps.advancedOptions = {}
+              if (v) ps.advancedOptions[opt.name] = v
+              else delete ps.advancedOptions[opt.name]
+              if (!Object.keys(ps.advancedOptions).length) ps.advancedOptions = undefined
+              advTextarea.value = advToText(ps.advancedOptions)
+              this.markDirty()
+            },
+            false
+          ))
+        }
+      } catch (e) {
+        tier3Hint.textContent = 'Failed to read printer options.'
+        console.error('listPrinterOptions failed:', e)
+      }
+      tier3LoadBtn.disabled = false
+      tier3LoadBtn.textContent = 'Load options'
+    })
 
     // Actions row: test print + frame sync
     const actionsRow = document.createElement('div')

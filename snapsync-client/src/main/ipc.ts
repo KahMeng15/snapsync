@@ -4,7 +4,7 @@ import { OfflineQueue } from './offlineQueue'
 import { PrintQueue } from './printQueue'
 import { PrintService } from './printService'
 import { FrameCache } from './frameCache'
-import { listPrinters } from './printBackend'
+import { listPrinters, listPrinterOptions } from './printBackend'
 import { readFile, writeFile, readdir } from 'fs/promises'
 import path from 'path'
 import fs from 'fs'
@@ -1229,6 +1229,11 @@ export function getPrintService(): PrintService | null { return _printService }
 
 ipcMain.handle('list-printers', async () => {
   try { return await listPrinters() } catch (e: any) { return [] }
+})
+
+ipcMain.handle('list-printer-options', async (_event, printerName: string) => {
+  if (typeof printerName !== 'string' || !printerName.trim()) return []
+  try { return await listPrinterOptions(printerName.trim()) } catch (e: any) { return [] }
 })
 
 ipcMain.handle('print-photos', async (event, payload: {

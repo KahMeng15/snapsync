@@ -25,5 +25,11 @@ lpadmin -p VirtualBooth -E -v virtualbooth:/
 lpstat -p VirtualBooth
 
 echo
-echo "Done. Jobs sent to VirtualBooth are saved as PDFs in ~/VirtualPrints"
+echo "Done. Every job sent to VirtualBooth is saved in ~/VirtualPrints:"
+echo "  job-<id>.pdf    — the exact file a real printer would receive"
+echo "  job-<id>.png    — rasterized preview of page 1"
+echo "  job-<id>.txt    — resolved job options (copies, media, color, user, title)"
+echo "  index.html      — visual print log with previews (open this to verify)"
+echo
 echo "Test it:  echo hi > /tmp/t.txt && lp -d VirtualBooth /tmp/t.txt"
+echo "Then:     open ~/VirtualPrints/index.html"

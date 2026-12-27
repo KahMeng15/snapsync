@@ -190,6 +190,7 @@ contextBridge.exposeInMainWorld('snapsync', {
   // ------------------------------------------------------------------
 
   listPrinters: () => ipcRenderer.invoke('list-printers'),
+  listPrinterOptions: (printerName: string) => ipcRenderer.invoke('list-printer-options', printerName),
   printPhotos: (payload: {
     images: { imagePath: string; sessionId: string; frameName?: string }[]
     presetId?: string

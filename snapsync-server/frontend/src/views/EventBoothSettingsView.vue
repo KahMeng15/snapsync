@@ -170,6 +170,47 @@
               <option value="grayscale">Grayscale</option>
             </select>
           </div>
+          <div class="field-row">
+            <label>Print quality</label>
+            <select v-model="printSettings.quality" class="custom-select" :disabled="!boothConnected">
+              <option :value="undefined">Driver default</option>
+              <option value="draft">Draft (fast)</option>
+              <option value="normal">Normal</option>
+              <option value="high">High (best)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label>Borderless printing</label>
+            <div class="focus-toggle">
+              <button :class="['focus-btn', printSettings.borderless === true ? 'focus-active' : '']" @click="printSettings.borderless = printSettings.borderless === true ? undefined : true" :disabled="!boothConnected">ON</button>
+              <button :class="['focus-btn', printSettings.borderless !== true ? 'focus-active' : '']" @click="printSettings.borderless = undefined" :disabled="!boothConnected">OFF</button>
+            </div>
+          </div>
+          <div class="field-row-col">
+            <label style="margin-bottom: 0.5rem; display: block;">Advanced driver options</label>
+            <p class="card-desc" style="margin-bottom: 0.5rem;">
+              Raw key=value options sent to the printer driver, one per line (e.g. <code>CNIJMediaType=PhotoPaperPlusGlossyII</code>).
+            </p>
+            <textarea v-model="advancedOptionsText" class="text-input advanced-textarea" :disabled="!boothConnected" placeholder="KEY=value"></textarea>
+          </div>
+          <div class="field-row-col">
+            <div class="slider-header">
+              <label>Printer driver options</label>
+              <button type="button" class="focus-btn" @click="loadPrinterOptions" :disabled="!boothConnected || optionsLoading">
+                {{ optionsLoading ? 'Reading...' : 'Load options' }}
+              </button>
+            </div>
+            <p class="card-desc" style="margin-bottom: 0.5rem;">
+              {{ printerOptionsHint }}
+            </p>
+            <div v-for="opt in printerOptions" :key="opt.name" class="field-row" style="padding: 0.5rem 0; border-bottom: 1px solid var(--color-border);">
+              <label>{{ opt.label || opt.name }}</label>
+              <select class="custom-select" :value="driverOptionValue(opt)" @change="setDriverOption(opt, ($event.target as HTMLSelectElement).value)">
+                <option value="">Driver default</option>
+                <option v-for="v in opt.values" :key="v" :value="v">{{ v === opt.default ? `${v} (default)` : v }}</option>
+              </select>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -384,6 +425,53 @@ const printSettings = ref<any>({
   defaultPresetId: 'preset-4x6'
 })
 
+// --- Advanced printer options (Tiers 1-3) ---
+const printerOptions = ref<Array<{ name: string; label: string; values: string[]; default: string }>>([])
+const optionsLoading = ref(false)
+const printerOptionsHint = ref('Reads the options the booth\'s printer driver actually supports (paper type, colour matching, resolution...). Requires a named printer.')
+const advancedOptionsText = computed({
+  get: () => Object.entries(printSettings.value.advancedOptions || {}).map(([k, v]) => `${k}=${v}`).join('\n'),
+  set: (text: string) => {
+    const obj: Record<string, string> = {}
+    for (const line of String(text).split('\n')) {
+      const m = line.trim().match(/^([A-Za-z0-9][A-Za-z0-9._-]*)\s*=\s*(.*)$/)
+      if (m) obj[m[1]] = m[2].trim()
+    }
+    printSettings.value.advancedOptions = Object.keys(obj).length ? obj : undefined
+  }
+})
+
+function driverOptionValue(opt: { name: string }): string {
+  return printSettings.value.advancedOptions?.[opt.name] ?? ''
+}
+function setDriverOption(opt: { name: string }, value: string) {
+  if (!printSettings.value.advancedOptions) printSettings.value.advancedOptions = {}
+  if (value) printSettings.value.advancedOptions[opt.name] = value
+  else delete printSettings.value.advancedOptions[opt.name]
+  if (!Object.keys(printSettings.value.advancedOptions).length) printSettings.value.advancedOptions = undefined
+}
+
+async function loadPrinterOptions() {
+  const printer = printerSelect.value !== '__default__' ? printerSelect.value : ''
+  if (!printer) {
+    printerOptionsHint.value = 'Select a specific printer first (not "OS Default Printer").'
+    return
+  }
+  optionsLoading.value = true
+  try {
+    if (socketRef) socketRef.emit('request-printer-options', { eventId: eventId.value, printerName: printer })
+    // Response arrives via the 'printer-options' socket handler below
+    setTimeout(() => {
+      if (optionsLoading.value) {
+        optionsLoading.value = false
+        printerOptionsHint.value = `No response from the booth for "${printer}". Is it online?`
+      }
+    }, 8000)
+  } finally {
+    // optionsLoading cleared by the socket handler or the timeout above
+  }
+}
+
 onMounted(async () => {
 
   try {
@@ -437,6 +525,16 @@ onMounted(async () => {
             printerSelect.value = '__default__'
           }
         }
+      })
+
+      socket.on('printer-options', (payload) => {
+        if (payload.eventId !== eventId.value) return
+        optionsLoading.value = false
+        const opts = Array.isArray(payload.options) ? payload.options : []
+        printerOptions.value = opts
+        printerOptionsHint.value = opts.length
+          ? `Options reported by "${payload.printerName}" — changes below are written into the advanced options.`
+          : `No options reported for "${payload.printerName}".`
       })
       
       socket.on('booth-config', (payload) => {
@@ -661,6 +759,15 @@ async function saveSettings() {
 }
 .custom-select:focus {
   border-color: var(--color-text-sub);
+}
+
+.advanced-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: monospace;
+  font-size: var(--text-xs);
+  resize: vertical;
+  min-height: 70px;
 }
 
 .app-toggle {
