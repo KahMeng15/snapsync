@@ -21,9 +21,9 @@
 
         <p v-if="error" class="error-msg">{{ error }}</p>
 
-        <button type="submit" class="btn-login" :disabled="loading">
+        <AppButton type="submit" variant="primary" block :disabled="loading">
           {{ loading ? 'Signing in...' : 'Sign In' }}
-        </button>
+        </AppButton>
       </form>
 
       
@@ -34,6 +34,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import AppButton from '../components/ui/AppButton.vue'
 import { useAuthStore } from '../stores/auth'
 import axios from 'axios'
 import { toast } from 'vue3-toastify'
@@ -141,27 +142,6 @@ async function handleLogin() {
   color: var(--color-error);
   font-size: var(--text-sm);
   margin: 0;
-}
-
-.btn-login {
-  padding: 0.75rem;
-  background: var(--color-text);
-  color: var(--color-bg);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: var(--text-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.btn-login:hover {
-  opacity: 0.9;
-}
-
-.btn-login:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 @media (max-width: 768px) {

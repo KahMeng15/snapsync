@@ -34,71 +34,63 @@
       </section>
     </main>
 
-    <Teleport to="body">
-      <div v-if="showUserModal" class="modal-overlay" @click.self="showUserModal = false">
-        <div class="modal-content">
-          <h2>{{ isEditing ? 'Edit User' : 'Add New User' }}</h2>
-          <div class="form-field">
-            <label>Name</label>
-            <input type="text" v-model="userForm.name" placeholder="John Doe" />
-          </div>
-          <div class="form-field">
-            <label>Email</label>
-            <input type="email" v-model="userForm.email" placeholder="operator@example.com" />
-          </div>
-          <div class="form-field">
-            <label>{{ isEditing ? 'New Password (leave blank to keep current)' : 'Password' }}</label>
-            <input type="password" v-model="userForm.password" />
-          </div>
-          <div class="form-field">
-            <label>Role</label>
-            <select v-model="userForm.role">
-              <option v-if="authStore.user?.isSuperAdmin" value="superadmin">Super Admin</option>
-              <option value="admin">Admin</option>
-              <option value="operator">Operator</option>
-            </select>
-          </div>
-          <div v-if="userForm.role === 'superadmin' && userForm.email !== authStore.user?.email" class="warning-box">
-            ⚠️ Warning: This will transfer your Super Admin privileges to this user. You will be demoted to a regular Admin, as there can only be one Super Admin.
-          </div>
-          <div class="form-field checkbox-field" v-if="isEditing && userForm.email !== authStore.user?.email">
-            <label>
-              <input type="checkbox" v-model="userForm.isDisabled" />
-              Disable Account
-            </label>
-          </div>
-          
-          <div class="form-field auth-field" v-if="isEditing">
-            <label>Admin Password (Required to save changes)</label>
-            <input type="password" v-model="userForm.adminPassword" placeholder="Your password" />
-          </div>
+    <AppModal v-model="showUserModal" :title="isEditing ? 'Edit User' : 'Add New User'">
+      <div class="form-field">
+        <label>Name</label>
+        <input type="text" v-model="userForm.name" placeholder="John Doe" />
+      </div>
+      <div class="form-field">
+        <label>Email</label>
+        <input type="email" v-model="userForm.email" placeholder="operator@example.com" />
+      </div>
+      <div class="form-field">
+        <label>{{ isEditing ? 'New Password (leave blank to keep current)' : 'Password' }}</label>
+        <input type="password" v-model="userForm.password" />
+      </div>
+      <div class="form-field">
+        <label>Role</label>
+        <select v-model="userForm.role">
+          <option v-if="authStore.user?.isSuperAdmin" value="superadmin">Super Admin</option>
+          <option value="admin">Admin</option>
+          <option value="operator">Operator</option>
+        </select>
+      </div>
+      <div v-if="userForm.role === 'superadmin' && userForm.email !== authStore.user?.email" class="warning-box">
+        ⚠️ Warning: This will transfer your Super Admin privileges to this user. You will be demoted to a regular Admin, as there can only be one Super Admin.
+      </div>
+      <div class="form-field checkbox-field" v-if="isEditing && userForm.email !== authStore.user?.email">
+        <label>
+          <input type="checkbox" v-model="userForm.isDisabled" />
+          Disable Account
+        </label>
+      </div>
 
-          <div class="modal-actions">
-            <AppButton variant="secondary" @click="showUserModal = false">Cancel</AppButton>
-            <AppButton variant="primary" @click="saveUser" :disabled="loading">
-              {{ loading ? 'Saving...' : 'Save' }}
-            </AppButton>
-          </div>
-        </div>
+      <div class="form-field auth-field" v-if="isEditing">
+        <label>Admin Password (Required to save changes)</label>
+        <input type="password" v-model="userForm.adminPassword" placeholder="Your password" />
       </div>
-      
-      <div v-if="showDeleteModal" class="modal-overlay" @click.self="showDeleteModal = false">
-        <div class="modal-content">
-          <h2>Confirm Deletion</h2>
-          <p style="margin-bottom: 1rem; color: var(--color-text-sub); font-size: var(--text-sm);">Please enter your admin password to confirm deleting this user.</p>
-          <div class="form-field">
-            <label>Admin Password</label>
-            <input type="password" v-model="deleteAdminPassword" placeholder="Your password" />
-          </div>
-          <div class="modal-actions">
-            <AppButton variant="secondary" @click="showDeleteModal = false">Cancel</AppButton>
-            <AppButton variant="primary" @click="deleteUser" :disabled="loading" style="background: var(--color-error); color: white;">
-              {{ loading ? 'Deleting...' : 'Delete' }}
-            </AppButton>
-          </div>
-        </div>
+
+      <template #footer>
+        <AppButton variant="secondary" @click="showUserModal = false">Cancel</AppButton>
+        <AppButton variant="primary" @click="saveUser" :disabled="loading">
+          {{ loading ? 'Saving...' : 'Save' }}
+        </AppButton>
+      </template>
+    </AppModal>
+
+    <AppModal v-model="showDeleteModal" title="Confirm Deletion">
+      <p class="delete-confirm-hint">Please enter your admin password to confirm deleting this user.</p>
+      <div class="form-field">
+        <label>Admin Password</label>
+        <input type="password" v-model="deleteAdminPassword" placeholder="Your password" />
       </div>
-    </Teleport>
+      <template #footer>
+        <AppButton variant="secondary" @click="showDeleteModal = false">Cancel</AppButton>
+        <AppButton variant="danger" @click="deleteUser" :disabled="loading">
+          {{ loading ? 'Deleting...' : 'Delete' }}
+        </AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
@@ -109,6 +101,7 @@ import axios from 'axios'
 import { toast } from 'vue3-toastify'
 import { useAuthStore } from '../stores/auth'
 import AppButton from '../components/ui/AppButton.vue'
+import AppModal from '../components/ui/AppModal.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -312,24 +305,12 @@ onMounted(() => {
   width: max-content;
 }
 .role-admin {
-  background: rgba(139, 92, 246, 0.2);
-  color: #a78bfa;
+  background: color-mix(in srgb, var(--color-purple) 15%, transparent);
+  color: var(--color-purple);
 }
 .role-operator {
-  background: rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
-}
-.btn-primary {
-  background: var(--color-text);
-  color: var(--color-bg);
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-.btn-primary:hover {
-  background: #e5e5e5;
+  background: color-mix(in srgb, var(--color-info) 15%, transparent);
+  color: var(--color-info);
 }
 .btn-sm {
   font-size: var(--text-sm);
@@ -355,27 +336,6 @@ onMounted(() => {
   color: var(--color-error);
 }
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-.modal-content {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  width: 100%;
-  max-width: 400px;
-}
-.modal-content h2 {
-  margin: 0 0 1.5rem 0;
-  font-size: 1.25rem;
-}
 .form-field {
   margin-bottom: 1rem;
   display: flex;
@@ -402,7 +362,7 @@ onMounted(() => {
   width: auto;
 }
 .warning-box {
-  background: rgba(239, 68, 68, 0.1);
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
   border: 1px solid var(--color-error);
   color: var(--color-error);
   padding: 0.75rem;
@@ -416,11 +376,10 @@ onMounted(() => {
   margin-top: 0.5rem;
 }
 
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+.delete-confirm-hint {
+  margin: 0 0 1rem;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
 }
 
 .card {

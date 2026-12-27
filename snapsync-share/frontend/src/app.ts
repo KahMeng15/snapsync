@@ -1,6 +1,16 @@
 import { formatDateTime } from './dateFormat';
 
-const basePath: string = (window as any).__BASE_PATH__ || '/snapsync';
+// Prefer the server-injected base path. Fallback: derive it from the URL —
+// everything before the /share segment. This also covers deployments where the
+// injected inline script is blocked by CSP (script-src 'self').
+function resolveBasePath(): string {
+  const injected = (window as any).__BASE_PATH__;
+  if (injected) return injected;
+  const idx = window.location.pathname.indexOf('/share/');
+  if (idx > 0) return window.location.pathname.slice(0, idx);
+  return '/snapsync';
+}
+const basePath: string = resolveBasePath();
 // API lives inside the /share segment so proxies only need to forward /share.
 const apiBase: string = `${basePath}/share/api/share`;
 

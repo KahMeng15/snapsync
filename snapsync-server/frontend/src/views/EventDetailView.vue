@@ -2,7 +2,7 @@
   <div class="dashboard page-wrapper" v-if="event">
     <div v-if="activeBoothError" class="error-overlay">
       <div class="error-modal">
-        <div style="margin-bottom:1rem;">
+        <div class="error-modal-icon">
           <svg v-if="activeBoothError.type === 'dslr'" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-error)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="2" y1="2" x2="22" y2="22"/>
             <path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"/>
@@ -40,7 +40,7 @@
               :class="['btn-icon', { spinning: isRefreshing }]"
               :disabled="isRefreshing"
               title="Refresh and fetch latest photos"
-              style="margin-right: 0.25rem;"
+              class="btn-icon btn-icon-gap-sm"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"></polyline>
@@ -48,13 +48,13 @@
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
               </svg>
             </button>
-            <button @click="toggleSelectMode" :class="['btn-icon', { active: selectMode || selectedSessions.size > 0 }]" title="Select Mode" style="margin-right: 0.25rem;">
+            <button @click="toggleSelectMode" :class="['btn-icon', 'btn-icon-gap-sm', { active: selectMode || selectedSessions.size > 0 }]" title="Select Mode">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 11 12 14 22 4"></polyline>
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
             </button>
-            <button @click="toggleArchive" :class="['btn-icon', { active: showArchive }]" title="View Archive" style="margin-right: 0.75rem;">
+            <button @click="toggleArchive" :class="['btn-icon', 'btn-icon-gap-md', { active: showArchive }]" title="View Archive">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
               </svg>
@@ -106,7 +106,7 @@
               />
               <div v-else-if="session.inProgress" class="thumb-in-progress">
                 <div class="in-progress-content">
-                  <span class="app-spinner inline-spinner" style="margin-right: 0;"></span>
+                  <span class="app-spinner inline-spinner"></span>
                   <span class="in-progress-text-sub">In progress: waiting for upload...</span>
                 </div>
               </div>
@@ -133,7 +133,7 @@
         <!-- Lazy loading sentinel & manual load trigger -->
         <div v-if="hasMore" ref="sentinelRef" class="load-more-container">
           <button @click="loadMore" class="btn-load-more" :disabled="isLoadingMore">
-            <span v-if="isLoadingMore" class="app-spinner inline-spinner" style="margin-right: 0.25rem;"></span>
+            <span v-if="isLoadingMore" class="app-spinner inline-spinner load-more-spinner"></span>
             <span>Load more ({{ photoSessions.length - visibleSessions.length }} remaining)</span>
           </button>
         </div>
@@ -624,19 +624,19 @@ function formatTime(ts: string) {
 }
 </script>
 
-<style>
+<style scoped>
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10000;
+  z-index: var(--z-modal);
 }
 .confirm-modal {
   background: var(--color-surface);
@@ -693,7 +693,7 @@ function formatTime(ts: string) {
   cursor: pointer;
 }
 .btn-confirm:hover {
-  background: #d32f2f;
+  background: color-mix(in srgb, var(--color-error) 85%, var(--color-bg));
 }
 .btn-cancel-modal {
   padding: 0.5rem 1rem;
@@ -740,38 +740,6 @@ function formatTime(ts: string) {
 }
 
 
-.event-status {
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--radius-pill);
-}
-
-.status-active {
-  background: #1a3a2a;
-  color: var(--color-success);
-}
-
-.status-upcoming {
-  background: #1e293b;
-  color: #3b82f6;
-}
-
-.status-completed {
-  background: #2e1065;
-  color: #c084fc;
-}
-
-.status-inactive {
-  background: #334155;
-  color: #94a3b8;
-}
-
-.status-ended {
-  background: var(--color-border);
-  color: var(--color-error);
-}
-
 .header-right {
   display: flex;
   align-items: center;
@@ -815,6 +783,26 @@ function formatTime(ts: string) {
 
 .btn-icon.spinning svg {
   animation: spin 0.8s linear infinite;
+}
+
+.btn-icon-gap-sm {
+  margin-right: 0.25rem;
+}
+
+.btn-icon-gap-md {
+  margin-right: 0.75rem;
+}
+
+.error-modal-icon {
+  margin-bottom: 1rem;
+}
+
+.load-more-spinner {
+  margin-right: 0.25rem;
+}
+
+.inline-spinner {
+  margin-right: 0;
 }
 
 .dashboard-grid {
@@ -898,14 +886,14 @@ function formatTime(ts: string) {
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
-  background: #1a2a3a;
-  border: 1px solid #2a4a6a;
+  background: color-mix(in srgb, var(--color-info) 12%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-info) 40%, var(--color-border));
   border-radius: var(--radius-md);
 }
 
 .selection-count {
   font-size: var(--text-sm);
-  color: #88c8ff;
+  color: var(--color-info);
   margin-right: auto;
 }
 
@@ -919,12 +907,12 @@ function formatTime(ts: string) {
 }
 
 .btn-archive {
-  background: #2a3a2a;
+  background: color-mix(in srgb, var(--color-success) 15%, transparent);
   color: var(--color-success);
 }
 
 .btn-archive:hover {
-  background: #3a4a3a;
+  background: color-mix(in srgb, var(--color-success) 25%, transparent);
 }
 
 .btn-delete {
@@ -933,7 +921,7 @@ function formatTime(ts: string) {
 }
 
 .btn-delete:hover {
-  background: #4a2a2a;
+  background: color-mix(in srgb, var(--color-error) 25%, transparent);
 }
 
 .btn-cancel {
@@ -1035,7 +1023,7 @@ function formatTime(ts: string) {
 .thumb-in-progress {
   width: 100%;
   height: 100%;
-  background: var(--color-surface-alt, #1e1e1e);
+  background: var(--color-surface-alt);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1061,7 +1049,7 @@ function formatTime(ts: string) {
 }
 
 .in-progress-status {
-  color: var(--color-info, #2196f3) !important;
+  color: var(--color-info) !important;
   font-weight: 600;
 }
 
@@ -1126,7 +1114,7 @@ function formatTime(ts: string) {
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .btn-panel-toggle {
     display: none;
   }
@@ -1139,7 +1127,7 @@ function formatTime(ts: string) {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
+  z-index: var(--z-modal);
 }
 .error-modal {
   background: var(--color-surface);
@@ -1254,7 +1242,7 @@ function formatTime(ts: string) {
 .btn-load-more:hover:not(:disabled) {
   border-color: var(--color-text-muted);
   color: var(--color-text);
-  background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
+  background: var(--color-surface-hover);
 }
 
 .btn-load-more:disabled {

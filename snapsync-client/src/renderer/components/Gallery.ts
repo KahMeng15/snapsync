@@ -70,7 +70,7 @@ function statusInfo(s: StatusKey): { label: string; color: string; icon: string 
     default:
       return {
         label: 'Pending',
-        color: '#9ca3af',
+        color: 'var(--color-text-sub)',
         icon: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
       }
   }
@@ -350,7 +350,7 @@ export class Gallery {
     const { label, color, icon } = statusInfo(session.status)
     const pill = document.createElement('div')
     pill.className = 'g-status-pill'
-    pill.style.color = color; pill.style.background = `${color}1a`;
+    pill.style.color = color; pill.style.background = `color-mix(in srgb, ${color} 10%, transparent)`;
     pill.innerHTML = `<span class="g-status-icon-wrap" style="color:${color};">${icon}</span>${label}`
 
     info.appendChild(timeEl)
@@ -426,17 +426,17 @@ export class Gallery {
               const sUrl = normalizeUrl(settings.serverUrl || '')
               if (sUrl) {
                 img.onerror = () => {
-                  wrap.style.background = '#1f1f1f'
+                  wrap.style.background = 'var(--color-surface-alt)'
                   img.style.display = 'none'
                 }
                 img.src = `${sUrl}/api/share/${session.shareId}/photo/${session.sessionId}_${i + 1}_thumb.webp?otp=${settings.otp || ''}`
               } else {
-                wrap.style.background = '#1f1f1f'
+                wrap.style.background = 'var(--color-surface-alt)'
                 img.style.display = 'none'
               }
             })
           } else {
-            wrap.style.background = '#1f1f1f'
+            wrap.style.background = 'var(--color-surface-alt)'
             img.style.display = 'none'
           }
         }
@@ -486,10 +486,14 @@ export class Gallery {
         } catch (e) {}
         const shareUrl = `${shareBase}/${session.shareId}`
 
+        // QRCode.toDataURL needs literal hex colors — resolve the tokens via computed style
+        const css = getComputedStyle(document.documentElement)
+        const qrDark = css.getPropertyValue('--color-bg').trim() || '#0a0a0a'
+        const qrLight = css.getPropertyValue('--color-accent').trim() || '#ffffff'
         const qrDataUrl = await QRCode.toDataURL(shareUrl, {
           width: 240,
           margin: 1,
-          color: { dark: '#0a0a0a', light: '#ffffff' },
+          color: { dark: qrDark, light: qrLight },
           errorCorrectionLevel: 'M',
         })
 

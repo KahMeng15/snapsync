@@ -171,7 +171,7 @@
             <h2>Contact Organizer</h2>
           </div>
           <div class="modal-body">
-            <div style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.6; color: var(--color-text);">{{ session?.contactInfo }}</div>
+            <div class="modal-contact-info">{{ session?.contactInfo }}</div>
           </div>
         </div>
       </div>
@@ -862,7 +862,7 @@ async function downloadAll() {
 }
 
 .download-btn:hover {
-  background: #3a3a3a;
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
@@ -902,9 +902,9 @@ async function downloadAll() {
 .guest-processing-box {
   text-align: center;
   padding: 4rem 1.5rem;
-  background: var(--color-surface, #1e1e1e);
-  border: 1px solid var(--color-border, #333);
-  border-radius: var(--radius-lg, 12px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   margin: 1.5rem 0;
 }
 
@@ -1093,11 +1093,19 @@ async function downloadAll() {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
+}
+
+.modal-contact-info {
+  white-space: pre-wrap;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--color-text);
 }
 
 .modal-page {

@@ -191,31 +191,31 @@
         <div class="settings-box">
           <div class="field-row">
             <label style="flex: 1;"><code>{eventName}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The name of the event</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The name of the event</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{eventDate}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The date the event was created</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The date the event was created</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{eventTime}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The time the event was created</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The time the event was created</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{photoCount}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">Number of photos taken in the session</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">Number of photos taken in the session</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{shareUrl}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The unique link to view and download the photos</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The unique link to view and download the photos</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{organizer}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The organizer's name (from Capture Defaults)</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The organizer's name (from Capture Defaults)</div>
           </div>
           <div class="field-row">
             <label style="flex: 1;"><code>{contactInfo}</code></label>
-            <div style="flex: 2; color: var(--color-text-light); font-size: 0.9rem;">The contact information (from Capture Defaults)</div>
+            <div style="flex: 2; color: var(--color-text); font-size: 0.9rem;">The contact information (from Capture Defaults)</div>
           </div>
         </div>
       </section>
@@ -519,11 +519,11 @@ function cancelChanges() {
 }
 
 .field-row:nth-child(even) {
-  background: #191919;
+  background: var(--color-surface);
 }
 
 .field-row:not(:last-child), .field-row-col:not(:last-child) {
-  border-bottom: 1px solid #252525;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .field-row-col {
@@ -642,8 +642,8 @@ function cancelChanges() {
 
 .btn-primary {
   padding: 0.75rem 2rem;
-  background: var(--color-text);
-  color: var(--color-bg);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
   border: none;
   border-radius: var(--radius-md);
   font-size: var(--text-base);
@@ -747,13 +747,13 @@ function cancelChanges() {
 
 .pill-success {
   background: rgba(74, 222, 128, 0.1);
-  color: #4ade80;
+  color: var(--color-success);
   border-color: rgba(74, 222, 128, 0.2);
 }
 
 .pill-warning {
   background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  color: var(--color-error);
   border-color: rgba(239, 68, 68, 0.2);
 }
 </style>

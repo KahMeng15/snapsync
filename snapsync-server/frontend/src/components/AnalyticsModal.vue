@@ -98,11 +98,12 @@ onMounted(() => {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal);
   padding: 1rem;
 }
 .analytics-modal {
@@ -213,16 +214,16 @@ h3 {
   font-weight: 500;
 }
 .badge-blue {
-  background: rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
+  background: color-mix(in srgb, var(--color-info) 15%, transparent);
+  color: var(--color-info);
 }
 .badge-gray {
-  background: rgba(156, 163, 175, 0.2);
-  color: #9ca3af;
+  background: color-mix(in srgb, var(--color-text-muted) 15%, transparent);
+  color: var(--color-text-muted);
 }
 .badge-purple {
-  background: rgba(168, 85, 247, 0.2);
-  color: #c084fc;
+  background: color-mix(in srgb, var(--color-purple) 15%, transparent);
+  color: var(--color-purple);
 }
 .empty-state {
   text-align: center;

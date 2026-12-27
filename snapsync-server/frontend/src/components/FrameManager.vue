@@ -4,16 +4,16 @@
       <div class="card-header-flex">
         <div>
           <h2>Frame Library</h2>
-          <p class="card-desc" style="margin-bottom:0;">Upload and manage the photo frames used by this event.</p>
+          <p class="card-desc card-desc-tight">Upload and manage the photo frames used by this event.</p>
         </div>
         <div class="actions">
-          <label class="app-btn app-btn--primary" style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: var(--radius-md); font-weight: 500; font-size: var(--text-sm);">
+          <label class="upload-btn app-btn--primary">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
             <span class="hide-on-mobile">Upload Frame</span>
-            <input type="file" @change="uploadFrame" accept="image/png, image/jpeg, image/webp, image/svg+xml" style="display: none;" />
+            <input type="file" class="upload-input" @change="uploadFrame" accept="image/png, image/jpeg, image/webp, image/svg+xml" />
           </label>
         </div>
       </div>
@@ -73,29 +73,28 @@
         <p>No frames added yet.</p>
       </div>
     </div>
-    <div v-if="confirmModal" class="modal-overlay" @click.self="!confirmModal.isInfo && (confirmModal = null)">
-      <div class="modal-content confirm-modal">
-        <h3>{{ confirmModal.title }}</h3>
-        <p>{{ confirmModal.message }}</p>
-        <div class="modal-actions">
-          <button v-if="!confirmModal.isInfo" @click="confirmModal = null" class="btn-secondary">Cancel</button>
-          <button @click="confirmModal.onConfirm()" :class="confirmModal.isDanger ? 'btn-danger' : 'btn-primary'">
-            {{ confirmModal.isInfo ? 'OK' : 'Confirm' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <AppModal v-if="confirmModal" v-model="modalOpen" :title="confirmModal.title">
+      <p>{{ confirmModal.message }}</p>
+      <template #footer>
+        <AppButton v-if="!confirmModal.isInfo" variant="secondary" @click="confirmModal = null">Cancel</AppButton>
+        <AppButton :variant="confirmModal.isDanger ? 'danger' : 'primary'" @click="confirmModal.onConfirm()">
+          {{ confirmModal.isInfo ? 'OK' : 'Confirm' }}
+        </AppButton>
+      </template>
+    </AppModal>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { basePath } from '@/utils/basePath'
 import draggable from 'vuedraggable'
 import { toast } from 'vue3-toastify'
 import FrameEditor from './FrameEditor.vue'
+import AppModal from './ui/AppModal.vue'
+import AppButton from './ui/AppButton.vue'
 
 const baseUrl = basePath
 
@@ -122,6 +121,10 @@ interface ModalOptions {
   onConfirm: () => void
 }
 const confirmModal = ref<ModalOptions | null>(null)
+const modalOpen = computed({
+  get: () => confirmModal.value !== null,
+  set: (v: boolean) => { if (!v) confirmModal.value = null }
+})
 
 async function saveFrameOrder() {
   try {
@@ -231,41 +234,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
+.confirm-message {
+  margin: 0;
+  color: var(--color-text-sub);
+  line-height: 1.4;
 }
-.modal-content.confirm-modal {
-  background: var(--color-surface);
-  padding: 1.5rem;
-  border-radius: var(--radius-md);
-  max-width: 400px;
-  width: 90%;
-  border: 1px solid var(--color-border);
-}
-.modal-content.confirm-modal h3 { margin: 0 0 1rem; }
-.modal-content.confirm-modal p { margin: 0 0 1.5rem; color: var(--color-text-sub); line-height: 1.4; }
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-}
-.modal-actions button {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-.modal-actions .btn-primary { background: var(--color-info); color: var(--color-text); }
-.modal-actions .btn-primary:hover { background: #1976D2; }
-
 .card {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
@@ -283,21 +256,31 @@ onMounted(() => {
   color: var(--color-text-muted);
   margin: 0 0 1.25rem;
 }
+.card-desc-tight {
+  margin-bottom: 0;
+}
+.upload-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  font-size: var(--text-sm);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+  border: none;
+  transition: opacity var(--transition-base);
+}
+.upload-btn:hover { opacity: 0.85; }
+.upload-input { display: none; }
 .card-header-flex {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 1.25rem;
 }
-.app-btn--primary {
-  background: var(--color-text);
-  color: var(--color-bg);
-  border: 1px solid var(--color-text);
-}
-.app-btn--primary:hover {
-  background: var(--color-text-muted);
-}
-
 .frame-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -420,15 +403,15 @@ onMounted(() => {
   width: 100%;
   font-size: var(--text-sm);
 }
-.btn-dropdown:hover { background-color: #3a3a3a; }
+.btn-dropdown:hover { background-color: var(--color-surface-hover); }
 .text-danger { color: var(--color-error) !important; }
 
 .btn-secondary { background: var(--color-border); color: var(--color-text); }
-.btn-secondary:hover { background: #3a3a3a; }
-.btn-enable { background: #1a3a2a; color: var(--color-success); }
-.btn-enable:hover { background: #2a4a3a; }
-.btn-disable { background: #3a2a1a; color: #ff9800; }
-.btn-disable:hover { background: #4a3a2a; }
+.btn-secondary:hover { background: var(--color-surface-hover); }
+.btn-enable { background: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+.btn-enable:hover { background: color-mix(in srgb, var(--color-success) 25%, transparent); }
+.btn-disable { background: color-mix(in srgb, var(--color-warning) 15%, transparent); color: var(--color-warning); }
+.btn-disable:hover { background: color-mix(in srgb, var(--color-warning) 25%, transparent); }
 .empty-state {
   grid-column: 1 / -1;
   text-align: center;

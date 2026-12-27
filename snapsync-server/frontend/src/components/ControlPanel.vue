@@ -320,12 +320,16 @@ function goToSettings() {
 }
 
 .btn-primary {
-  background: var(--color-info);
-  color: var(--color-text);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.85;
 }
 
 .btn-pause {
-  background: #ff9800;
+  background: var(--color-warning);
   color: var(--color-text);
 }
 

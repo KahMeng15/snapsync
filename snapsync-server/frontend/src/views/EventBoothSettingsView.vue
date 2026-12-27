@@ -199,7 +199,7 @@
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                   </svg>
-                  <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                   <span>{{ otpCopied ? 'Copied' : 'Copy' }}</span>
@@ -232,7 +232,7 @@
     <AppModal v-model="showResetModal" title="Reset Booth OTP Code">
       <div class="reset-otp-modal-content">
         <div class="reset-warning-banner">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
             <line x1="12" y1="9" x2="12" y2="13"></line>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
@@ -261,7 +261,7 @@
               style="width: 100%; box-sizing: border-box; font-family: monospace; font-size: 1.25rem; letter-spacing: 0.25rem; text-align: center;"
               @input="customOtpInput = customOtpInput.replace(/\D/g, '')"
             />
-            <p v-if="customOtpInput && customOtpInput.length !== 6" style="color: var(--color-danger, #ef4444); font-size: var(--text-xs); margin-top: 0.35rem;">
+            <p v-if="customOtpInput && customOtpInput.length !== 6" style="color: var(--color-error); font-size: var(--text-xs); margin-top: 0.35rem;">
               Code must be exactly 6 digits
             </p>
           </div>
@@ -741,8 +741,8 @@ async function saveSettings() {
   gap: 0.75rem;
   align-items: flex-start;
   padding: 0.875rem 1rem;
-  background: color-mix(in srgb, #f59e0b 12%, transparent);
-  border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
   border-radius: var(--radius-md);
 }
 

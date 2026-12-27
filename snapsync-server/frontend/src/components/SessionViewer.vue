@@ -192,8 +192,8 @@
             <div class="share-date" style="display: flex; flex-direction: column; gap: 0.2rem;">
               <span>{{ formatDateTime(email.createdAt) }}</span>
               <span>Link: <a :href="email.shareUrl" target="_blank">{{ email.shareId }}</a></span>
-              <span v-if="email.status === 'failed'" style="color: var(--danger-color)">Failed: {{ email.errorMessage }}</span>
-              <span v-else-if="email.status === 'sent'" style="color: var(--success-color)">Sent</span>
+              <span v-if="email.status === 'failed'" style="color: var(--color-error)">Failed: {{ email.errorMessage }}</span>
+              <span v-else-if="email.status === 'sent'" style="color: var(--color-success)">Sent</span>
             </div>
           </div>
           <div class="share-actions-dropdown">
@@ -1065,7 +1065,7 @@ function formatTime(ts: string) {
   bottom: 100%;
   right: 0;
   margin-bottom: 0.5rem;
-  background: #1e1e1e;
+  background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 12px rgba(0,0,0,0.5);
@@ -1117,7 +1117,7 @@ function formatTime(ts: string) {
 .share-url {
   font-family: monospace;
   font-size: var(--text-sm);
-  color: #4CAF50;
+  color: var(--color-success);
   text-decoration: none;
 }
 
@@ -1154,9 +1154,9 @@ function formatTime(ts: string) {
 }
 
 .share-actions .btn-danger-icon:hover {
-  background: #4a2a2a;
-  border-color: #6a3a3a;
-  color: #ff6659;
+  background: color-mix(in srgb, var(--color-error) 15%, transparent);
+  border-color: color-mix(in srgb, var(--color-error) 30%, transparent);
+  color: var(--color-error);
 }
 
 
@@ -1345,7 +1345,7 @@ function formatTime(ts: string) {
 
 <style scoped>
 .share-item.disabled-item {
-  background: #000000;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   opacity: 0.6;
 }

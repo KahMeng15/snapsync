@@ -102,7 +102,7 @@ const closePanelOnWide = () => {
 }
 
 onMounted(async () => {
-  wideMq = window.matchMedia('(min-width: 769px)')
+  wideMq = window.matchMedia('(min-width: 768px)')
   wideMq.addEventListener('change', closePanelOnWide)
 
   await photosStore.fetchSessions()
@@ -319,7 +319,7 @@ function formatTime(ts: string) {
   }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .btn-panel-toggle {
     display: none;
   }

@@ -9,8 +9,8 @@
           
         </div>
         <div class="events-header-right">
-          <AppButton v-if="authStore.user?.role === 'admin'" variant="secondary" @click="openImportModal" style="margin-right: 0.5rem;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+          <AppButton v-if="authStore.user?.role === 'admin'" variant="secondary" @click="openImportModal" class="header-action-secondary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon-svg">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -18,7 +18,7 @@
             Import Event
           </AppButton>
           <AppButton v-if="authStore.user?.role === 'admin'" variant="primary" @click="showCreateModal = true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="btn-icon-svg">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
@@ -41,7 +41,7 @@
           </div>
           <div class="event-meta">
             <div class="event-date">{{ formatDate(event.date) }}</div>
-            <span class="event-status" :class="`status-${event.status}`">{{ event.status }}</span>
+            <StatusPill :status="event.status" :label="event.status" />
           </div>
         </div>
       </div>
@@ -51,49 +51,41 @@
       </div>
     </main>
 
-    <Teleport to="body">
-      <div v-if="showCreateModal" class="modal-overlay" @click.self="showCreateModal = false">
-        <div class="modal-content">
-          <h2>Create Event</h2>
-          <div class="form-field">
-            <label>Event Name</label>
-            <input v-model="newEventName" placeholder="e.g. Faculty Award Night" />
-          </div>
-          <div class="form-field">
-            <label>Date</label>
-            <input v-model="newEventDate" type="date" />
-          </div>
-          <div class="form-field">
-            <label>Description (optional)</label>
-            <textarea v-model="newEventDesc" placeholder="Any notes..."></textarea>
-          </div>
-          <div v-if="createError" class="form-error">{{ createError }}</div>
-          <div class="form-actions">
-            <button @click="showCreateModal = false" class="btn-secondary">Cancel</button>
-            <button @click="handleCreate" class="btn-primary" :disabled="!newEventName.trim() || creating">
-              {{ creating ? 'Creating...' : 'Create' }}
-            </button>
-          </div>
-        </div>
+    <AppModal v-model="showCreateModal" title="Create Event">
+      <div class="form-field">
+        <label>Event Name</label>
+        <input v-model="newEventName" placeholder="e.g. Faculty Award Night" />
       </div>
-    </Teleport>
+      <div class="form-field">
+        <label>Date</label>
+        <input v-model="newEventDate" type="date" />
+      </div>
+      <div class="form-field">
+        <label>Description (optional)</label>
+        <textarea v-model="newEventDesc" placeholder="Any notes..."></textarea>
+      </div>
+      <div v-if="createError" class="form-error">{{ createError }}</div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showCreateModal = false">Cancel</AppButton>
+        <AppButton variant="primary" @click="handleCreate" :disabled="!newEventName.trim() || creating">
+          {{ creating ? 'Creating...' : 'Create' }}
+        </AppButton>
+      </template>
+    </AppModal>
 
-    <Teleport to="body">
-      <div v-if="createdOtp" class="modal-overlay" @click.self="showOtpModal = false">
-        <div class="modal-content otp-modal">
-          <h2>Event Created</h2>
-          <p>Share this OTP with the snapsync to connect:</p>
-          <div class="otp-display">{{ createdOtp }}</div>
-          <button @click="copyOtp" class="btn-primary">{{ otpCopied ? 'Copied!' : 'Copy OTP' }}</button>
-          <button @click="createdOtp = ''" class="btn-secondary">Done</button>
-        </div>
-      </div>
-    </Teleport>
+    <AppModal v-model="showOtpModal" title="Event Created">
+      <p>Share this OTP with the snapsync to connect:</p>
+      <div class="otp-display">{{ createdOtp }}</div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showOtpModal = false">Done</AppButton>
+        <AppButton variant="primary" @click="copyOtp">{{ otpCopied ? 'Copied!' : 'Copy OTP' }}</AppButton>
+      </template>
+    </AppModal>
 
     <!-- Import Event Package Modal -->
     <AppModal v-model="showImportModal" title="Import Event Package">
       <div class="import-modal-content">
-        <p style="font-size: var(--text-sm); color: var(--color-text-sub); margin-bottom: 1rem; line-height: 1.5;">
+        <p class="import-hint">
           Select a Snapsync event backup ZIP file to import. The archive restores all frame configurations, original photos, and event database settings.
         </p>
 
@@ -106,33 +98,33 @@
             @change="handleFileChange"
           />
           <div v-if="!selectedZipFile" class="dropzone-placeholder">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 0.5rem; color: var(--color-text-sub);">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dropzone-icon">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
-            <div style="font-weight: 500;">Click to select an event ZIP file</div>
-            <div style="font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 0.25rem;">Supports backups exported from Snapsync (up to 1GB)</div>
+            <div class="dropzone-title">Click to select an event ZIP file</div>
+            <div class="dropzone-subtitle">Supports backups exported from Snapsync (up to 1GB)</div>
           </div>
           <div v-else class="dropzone-file-info">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dropzone-file-icon">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
-            <div style="flex: 1; text-align: left; margin-left: 0.75rem; overflow: hidden;">
-              <strong style="display:block; font-size: var(--text-sm); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ selectedZipFile.name }}</strong>
-              <span style="font-size: var(--text-xs); color: var(--color-text-sub);">{{ formatBytes(selectedZipFile.size) }}</span>
+            <div class="dropzone-file-meta">
+              <strong class="dropzone-file-name">{{ selectedZipFile.name }}</strong>
+              <span class="dropzone-file-size">{{ formatBytes(selectedZipFile.size) }}</span>
             </div>
             <button type="button" @click.stop="selectedZipFile = null" class="btn-clear-file" title="Remove file">&times;</button>
           </div>
         </div>
 
-        <div style="margin-top: 1rem;">
-          <label class="checkbox-label" style="display: flex; align-items: flex-start; gap: 0.5rem; font-size: var(--text-sm); cursor: pointer;">
-            <input type="checkbox" v-model="importOverwrite" style="margin-top: 0.2rem;" />
+        <div class="import-overwrite-row">
+          <label class="checkbox-label">
+            <input type="checkbox" v-model="importOverwrite" />
             <div>
               <span>Overwrite existing event if matching ID is found</span>
-              <div style="font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 0.15rem;">
+              <div class="checkbox-hint">
                 If unchecked, an event with an existing ID will be safely imported as a new copy.
               </div>
             </div>
@@ -156,6 +148,7 @@ import { ref, onMounted } from 'vue'
 import AppTopNav from '../components/ui/AppTopNav.vue'
 import AppButton from '../components/ui/AppButton.vue'
 import AppModal from '../components/ui/AppModal.vue'
+import StatusPill from '../components/ui/StatusPill.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { usePhotosStore } from '../stores/photos'
@@ -263,6 +256,7 @@ async function handleCreate() {
   try {
     const res = await photosStore.createEvent(newEventName.value.trim(), newEventDate.value, newEventDesc.value.trim())
     createdOtp.value = res.otp
+    showOtpModal.value = true
     showCreateModal.value = false
     newEventName.value = ''
     newEventDesc.value = ''
@@ -391,33 +385,6 @@ async function handleLogout() {
   font-family: monospace;
 }
 
-.event-status {
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--radius-lg);
-}
-
-.status-active {
-  background: #1a3a2a;
-  color: var(--color-success);
-}
-
-.status-upcoming {
-  background: #1e293b;
-  color: #3b82f6;
-}
-
-.status-completed {
-  background: #2e1065;
-  color: #c084fc;
-}
-
-.status-inactive {
-  background: #334155;
-  color: #94a3b8;
-}
-
 .status-ended {
   background: var(--color-border);
   color: var(--color-error);
@@ -425,6 +392,69 @@ async function handleLogout() {
 
 .import-modal-content {
   padding: 0.25rem 0;
+}
+.import-hint {
+  font-size: var(--text-sm);
+  color: var(--color-text-sub);
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+.dropzone-icon {
+  margin-bottom: 0.5rem;
+  color: var(--color-text-sub);
+}
+.dropzone-title {
+  font-weight: 500;
+}
+.dropzone-subtitle {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 0.25rem;
+}
+.dropzone-file-icon {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+.dropzone-file-meta {
+  flex: 1;
+  text-align: left;
+  margin-left: 0.75rem;
+  overflow: hidden;
+}
+.dropzone-file-name {
+  display: block;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dropzone-file-size {
+  font-size: var(--text-xs);
+  color: var(--color-text-sub);
+}
+.import-overwrite-row {
+  margin-top: 1rem;
+}
+.checkbox-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.checkbox-label input[type='checkbox'] {
+  margin-top: 0.2rem;
+}
+.checkbox-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 0.15rem;
+}
+.header-action-secondary {
+  margin-right: 0.5rem;
+}
+.btn-icon-svg {
+  margin-right: 6px;
 }
 .import-dropzone {
   border: 2px dashed var(--color-border);
@@ -436,11 +466,11 @@ async function handleLogout() {
   transition: all 0.15s ease;
 }
 .import-dropzone:hover {
-  border-color: var(--color-primary, #3b82f6);
+  border-color: var(--color-accent);
 }
 .import-dropzone.has-file {
   border-style: solid;
-  border-color: #22c55e;
+  border-color: var(--color-success);
   padding: 1.25rem 1rem;
 }
 .dropzone-placeholder {
@@ -463,46 +493,13 @@ async function handleLogout() {
   line-height: 1;
 }
 .btn-clear-file:hover {
-  color: var(--color-error, #ef4444);
+  color: var(--color-error);
 }
 
 .empty-state {
   text-align: center;
   padding: 4rem 2rem;
   color: var(--color-text-muted);
-}
-
-.btn-link {
-  margin-top: 1rem;
-  background: none;
-  border: none;
-  color: var(--color-info);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.85);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 1rem;
-}
-
-.modal-content {
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  width: 100%;
-  max-width: 420px;
-}
-
-.modal-content h2 {
-  margin: 0 0 1rem;
-  font-size: 1.125rem;
 }
 
 .form-field {
@@ -538,41 +535,6 @@ async function handleLogout() {
   margin-bottom: 1rem;
 }
 
-.form-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.btn-primary {
-  background: var(--color-info);
-  color: var(--color-text);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 0.5rem 1rem;
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  background: var(--color-border);
-  color: var(--color-text);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 0.5rem 1rem;
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.otp-modal {
-  text-align: center;
-}
-
 .otp-display {
   font-size: 2rem;
   font-family: monospace;
@@ -581,9 +543,6 @@ async function handleLogout() {
   background: var(--color-surface);
   border-radius: var(--radius-md);
   margin: 1rem 0;
-}
-
-.otp-modal button {
-  margin: 0.25rem;
+  text-align: center;
 }
 </style>

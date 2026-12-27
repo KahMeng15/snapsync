@@ -218,25 +218,25 @@ export class Settings {
 
     this.overlay = document.createElement('div')
     this.overlay.style.cssText = `
-      position: absolute; inset: 0; background: #0f0f0f;
+      position: absolute; inset: 0; background: var(--color-bg);
       display: none; flex-direction: column;
       z-index: 30; pointer-events: all;
     `
 
     this.panel = document.createElement('div')
     this.panel.style.cssText = `
-      background: #0f0f0f; padding: 0;
+      background: var(--color-bg); padding: 0;
       width: 100%; box-sizing: border-box;
       flex: 1; display: flex; flex-direction: column; min-height: 0;
     `
 
     const header = document.createElement('div')
-    header.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; padding: 1.25rem 2rem; border-bottom: 1px solid #1e1e1e; flex-shrink: 0;'
+    header.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; padding: 1.25rem 2rem; border-bottom: 1px solid var(--color-border); flex-shrink: 0;'
 
     const backBtn = document.createElement('button')
     backBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`
     backBtn.style.cssText = `
-      background: none; border: none; color: #888; cursor: pointer;
+      background: none; border: none; color: var(--color-text-sub); cursor: pointer;
       padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;
     `
     backBtn.addEventListener('click', () => {
@@ -256,7 +256,7 @@ export class Settings {
     this.saveBtn.textContent = 'Save'
     this.saveBtn.style.cssText = `
       padding: 0.5rem 1.25rem;
-      background: #fff; color: #000; border: none; border-radius: 8px;
+      background: var(--color-accent); color: var(--color-accent-fg); border: none; border-radius: 8px;
       font-size: 0.875rem; font-weight: 600; cursor: pointer;
       flex-shrink: 0;
     `
@@ -272,7 +272,7 @@ export class Settings {
     this.headerLogsBtn.textContent = 'App Logs'
     this.headerLogsBtn.style.cssText = `
       width: 100%; padding: 0.5rem 1rem;
-      background: transparent; color: #aaa; border: 1px solid #333; border-radius: 8px;
+      background: transparent; color: var(--color-text-sub); border: 1px solid var(--color-border); border-radius: 8px;
       font-size: 0.8125rem; font-weight: 500; cursor: pointer; flex-shrink: 0;
     `
     this.headerLogsBtn.addEventListener('click', () => this.showLogs())
@@ -281,18 +281,18 @@ export class Settings {
     this.devBtn.textContent = 'Advanced Dev Options'
     this.devBtn.style.cssText = `
       width: 100%; padding: 0.5rem 1rem;
-      background: transparent; color: #888; border: 1px solid #333; border-radius: 8px;
+      background: transparent; color: var(--color-text-sub); border: 1px solid var(--color-border); border-radius: 8px;
       font-size: 0.8125rem; font-weight: 500; cursor: pointer; flex-shrink: 0;
     `
     this.devBtn.addEventListener('click', () => this.promptForDevOptions())
 
     this.cardLogsRow = document.createElement('div')
-    this.cardLogsRow.style.cssText = 'margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #2a2a2a; display: none;'
+    this.cardLogsRow.style.cssText = 'margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); display: none;'
     const cardLogsBtn = document.createElement('button')
     cardLogsBtn.style.cssText = `
       width: 100%; padding: 0.625rem 1rem;
-      background: transparent; color: #aaa;
-      border: 1px solid #333; border-radius: 8px;
+      background: transparent; color: var(--color-text-sub);
+      border: 1px solid var(--color-border); border-radius: 8px;
       font-size: 0.8125rem; font-weight: 500; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 0.5rem;
       transition: all 150ms ease;
@@ -302,12 +302,12 @@ export class Settings {
       View App Logs
     `
     cardLogsBtn.addEventListener('mouseenter', () => {
-      cardLogsBtn.style.borderColor = '#555'
-      cardLogsBtn.style.color = '#fff'
+      cardLogsBtn.style.borderColor = 'var(--color-text-muted)'
+      cardLogsBtn.style.color = 'var(--color-accent)'
     })
     cardLogsBtn.addEventListener('mouseleave', () => {
-      cardLogsBtn.style.borderColor = '#333'
-      cardLogsBtn.style.color = '#aaa'
+      cardLogsBtn.style.borderColor = 'var(--color-border)'
+      cardLogsBtn.style.color = 'var(--color-text-sub)'
     })
     cardLogsBtn.addEventListener('click', () => this.showLogs())
     this.cardLogsRow.appendChild(cardLogsBtn)
@@ -321,8 +321,8 @@ export class Settings {
 
     this.sidebarEl = document.createElement('nav') as HTMLDivElement
     this.sidebarEl.style.cssText = `
-      width: 200px; flex-shrink: 0; background: #0a0a0a;
-      border-right: 1px solid #1e1e1e; padding: 1rem 0.75rem;
+      width: 200px; flex-shrink: 0; background: var(--color-bg);
+      border-right: 1px solid var(--color-border); padding: 1rem 0.75rem;
       display: flex; flex-direction: column; gap: 0.25rem;
     `
 
@@ -356,7 +356,7 @@ export class Settings {
       navBtn.style.cssText = `
         display: flex; align-items: center; gap: 0.625rem;
         padding: 0.5rem 0.75rem; border: none;
-        background: transparent; color: #888; font-size: 0.875rem; font-weight: 500;
+        background: transparent; color: var(--color-text-sub); font-size: 0.875rem; font-weight: 500;
         cursor: pointer; text-align: left; transition: background 150ms, color 150ms;
       `
       navBtn.innerHTML = `
@@ -364,10 +364,10 @@ export class Settings {
         <span>${def.label}</span>
       `
       navBtn.addEventListener('mouseenter', () => {
-        if (this.activeTab !== def.id) navBtn.style.color = '#ccc'
+        if (this.activeTab !== def.id) navBtn.style.color = 'var(--color-text-sub)'
       })
       navBtn.addEventListener('mouseleave', () => {
-        if (this.activeTab !== def.id) navBtn.style.color = '#888'
+        if (this.activeTab !== def.id) navBtn.style.color = 'var(--color-text-sub)'
       })
       navBtn.addEventListener('click', () => this.switchTab(def.id))
       this.sidebarEl.appendChild(navBtn)
@@ -375,7 +375,7 @@ export class Settings {
 
     // Sidebar footer: logs + dev options, pinned to bottom
     const footer = document.createElement('div')
-    footer.style.cssText = 'margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid #1e1e1e;'
+    footer.style.cssText = 'margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border);'
     footer.appendChild(this.headerLogsBtn)
     footer.appendChild(this.devBtn)
     this.sidebarEl.appendChild(footer)
@@ -423,9 +423,9 @@ export class Settings {
     buttons.forEach((btn, i) => {
       const defIds = ['app', 'event', 'camera', 'capture', 'print', 'uploads']
       const isActive = defIds[i] === id
-      btn.style.background = isActive ? '#1a1a1a' : 'transparent'
-      btn.style.color = isActive ? '#fff' : '#888'
-      btn.style.boxShadow = isActive ? 'inset 2px 0 0 #fff' : 'none'
+      btn.style.background = isActive ? 'var(--color-surface)' : 'transparent'
+      btn.style.color = isActive ? 'var(--color-accent)' : 'var(--color-text-sub)'
+      btn.style.boxShadow = isActive ? 'inset 2px 0 0 var(--color-accent)' : 'none'
     })
   }
 
@@ -458,7 +458,7 @@ export class Settings {
 
     const dslrTitle = document.createElement('h3')
     dslrTitle.textContent = 'DSLR Exposure'
-    dslrTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
+    dslrTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
     this.dslrExposureSection.appendChild(dslrTitle)
 
     const isoChoices = ['auto', '100', '200', '400', '800', '1600', '3200', '6400']
@@ -466,10 +466,10 @@ export class Settings {
     const apertureChoices = ['auto', '2.8', '4', '4.5', '5', '5.6', '6.3', '7.1', '8', '9', '10', '11']
     const createChoiceSlider = (labelStr: string, current: string, choices: string[], onChange: (v: string) => void, altBg: boolean) => {
       const row = document.createElement('div')
-      row.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: ${altBg ? '#111' : '#191919'}; border-bottom: 1px solid #252525;`
+      row.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: ${altBg ? 'var(--color-surface)' : 'var(--color-surface-alt)'}; border-bottom: 1px solid var(--color-border);`
       const label = document.createElement('label')
       label.textContent = labelStr
-      label.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; min-width: 100px;'
+      label.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; min-width: 100px;'
       row.appendChild(label)
 
       const wrapper = document.createElement('div')
@@ -484,7 +484,7 @@ export class Settings {
       input.style.cssText = 'flex: 1;'
 
       const valDisplay = document.createElement('span')
-      valDisplay.style.cssText = 'font-size: 0.875rem; font-weight: 600; color: #fff; min-width: 80px; text-align: right;'
+      valDisplay.style.cssText = 'font-size: 0.875rem; font-weight: 600; color: var(--color-accent); min-width: 80px; text-align: right;'
       valDisplay.textContent = choices[parseInt(input.value)]
 
       this.dslrSliderRefs.push({ input, display: valDisplay, choices })
@@ -507,7 +507,7 @@ export class Settings {
       createChoiceSlider('Aperture', this.settings.dslrAperture || 'auto', apertureChoices, (v) => { this.settings.dslrAperture = v; this.markDirty() }, false),
     ]
     const dslrBox = document.createElement('div')
-    dslrBox.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+    dslrBox.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;'
     for (const f of dslrFields) dslrBox.appendChild(f)
     dslrFields[dslrFields.length - 1].style.borderBottom = 'none'
     this.dslrExposureSection.appendChild(dslrBox)
@@ -530,13 +530,13 @@ export class Settings {
     }
 
     const wbRow = document.createElement('div')
-    wbRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #111; align-items: center; justify-content: space-between; margin-top: 0.5rem; border: 1px solid #2a2a2a; border-radius: 8px;'
+    wbRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface); align-items: center; justify-content: space-between; margin-top: 0.5rem; border: 1px solid var(--color-border); border-radius: 8px;'
     const wbLabel = document.createElement('label')
     wbLabel.textContent = 'White Balance'
-    wbLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    wbLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     wbRow.appendChild(wbLabel)
     this.wbSelect = document.createElement('select')
-    this.wbSelect.style.cssText = 'padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px; background: #0f0f0f; color: #fff; font-size: 0.8125rem; outline: none; cursor: pointer;'
+    this.wbSelect.style.cssText = 'padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.8125rem; outline: none; cursor: pointer;'
     populateWbDropdown()
     this.wbSelect.addEventListener('change', () => {
       this.settings.dslrWhiteBalance = this.wbSelect.value
@@ -549,10 +549,10 @@ export class Settings {
     this.dslrExposureSection.appendChild(wbRow)
 
     this.wbKelvinRow = document.createElement('div')
-    this.wbKelvinRow.style.cssText = 'display: none; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between; border: 1px solid #2a2a2a; border-radius: 8px; margin-top: 0.375rem;'
+    this.wbKelvinRow.style.cssText = 'display: none; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border: 1px solid var(--color-border); border-radius: 8px; margin-top: 0.375rem;'
     const kelvinLabel = document.createElement('label')
     kelvinLabel.textContent = 'Kelvin'
-    kelvinLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; min-width: 60px;'
+    kelvinLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; min-width: 60px;'
     this.wbKelvinRow.appendChild(kelvinLabel)
 
     const kelvinWrapper = document.createElement('div')
@@ -568,7 +568,7 @@ export class Settings {
 
     this.wbKelvinDisplay = document.createElement('span')
     this.wbKelvinDisplay.textContent = this.wbKelvinInput.value + 'K'
-    this.wbKelvinDisplay.style.cssText = 'font-size: 0.875rem; font-weight: 600; color: #fff; min-width: 60px; text-align: right;'
+    this.wbKelvinDisplay.style.cssText = 'font-size: 0.875rem; font-weight: 600; color: var(--color-accent); min-width: 60px; text-align: right;'
 
     this.wbKelvinInput.addEventListener('input', () => {
       this.wbKelvinDisplay.textContent = this.wbKelvinInput.value + 'K'
@@ -585,22 +585,22 @@ export class Settings {
 
     const focusTitle = document.createElement('h3')
     focusTitle.textContent = 'Focus'
-    focusTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
+    focusTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
     this.dslrExposureSection.appendChild(focusTitle)
 
     const focusBox = document.createElement('div')
-    focusBox.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+    focusBox.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;'
 
     const focusRow = document.createElement('div')
-    focusRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between;'
+    focusRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between;'
 
     const focusLabel = document.createElement('label')
     focusLabel.textContent = 'Focus Mode'
-    focusLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    focusLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     focusRow.appendChild(focusLabel)
 
     const focusToggle = document.createElement('div')
-    focusToggle.style.cssText = 'display: flex; border: 1px solid #333; border-radius: 6px; overflow: hidden;'
+    focusToggle.style.cssText = 'display: flex; border: 1px solid var(--color-border); border-radius: 6px; overflow: hidden;'
 
     const afBtn = document.createElement('button')
     afBtn.textContent = 'Auto (AF)'
@@ -609,8 +609,8 @@ export class Settings {
 
     const focusMode = this.settings.dslrFocusMode || 'auto'
     const applyFocusStyle = (mode: string) => {
-      afBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'auto' ? 'background: #fff; color: #000;' : 'background: #111; color: #888;'}`
-      mfBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'manual' ? 'background: #fff; color: #000;' : 'background: #111; color: #888;'}`
+      afBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'auto' ? 'background: var(--color-accent); color: var(--color-accent-fg);' : 'background: var(--color-surface); color: var(--color-text-sub);'}`
+      mfBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'manual' ? 'background: var(--color-accent); color: var(--color-accent-fg);' : 'background: var(--color-surface); color: var(--color-text-sub);'}`
     }
     applyFocusStyle(focusMode)
 
@@ -632,7 +632,7 @@ export class Settings {
 
     const captureTitle = document.createElement('h3')
     captureTitle.textContent = 'Capture'
-    captureTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
+    captureTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
     pane.appendChild(captureTitle)
 
     const fields = [
@@ -643,23 +643,23 @@ export class Settings {
       this.createFloatField('Shutter offset (s)', 0, 10, 0.1, this.settings.shutterOffsetDelay || 0, (v) => { this.settings.shutterOffsetDelay = v; this.markDirty() }, false),
     ]
     const settingsBox = document.createElement('div')
-    settingsBox.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+    settingsBox.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;'
     for (const f of fields) settingsBox.appendChild(f)
 
     const shutterCueRow = document.createElement('div')
-    shutterCueRow.style.cssText = 'display: flex; padding: 0.5rem 0.75rem; background: #191919; align-items: center; justify-content: space-between;'
+    shutterCueRow.style.cssText = 'display: flex; padding: 0.5rem 0.75rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between;'
 
     const shutterCueLabel = document.createElement('label')
     shutterCueLabel.textContent = 'Disable shutter cue'
     shutterCueLabel.title = 'Disable screen flash and shutter audio cue during capture'
-    shutterCueLabel.style.cssText = 'font-size: 0.8125rem; color: #ccc; font-weight: 500; cursor: pointer;'
+    shutterCueLabel.style.cssText = 'font-size: 0.8125rem; color: var(--color-text-sub); font-weight: 500; cursor: pointer;'
     shutterCueRow.appendChild(shutterCueLabel)
 
     this.disableShutterCueTrack = document.createElement('div')
     this.disableShutterCueThumb = document.createElement('div')
     const applyDisableShutterCue = (on: boolean) => {
-      this.disableShutterCueTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
-      this.disableShutterCueThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+      this.disableShutterCueTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? 'var(--color-accent)' : 'var(--color-border)'};`
+      this.disableShutterCueThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'}; transition: left 150ms;`
     }
     applyDisableShutterCue(!!this.settings.disableShutterCue)
     this.disableShutterCueTrack.appendChild(this.disableShutterCueThumb)
@@ -677,27 +677,27 @@ export class Settings {
 
     const lvTitle = document.createElement('h3')
     lvTitle.textContent = 'Preview'
-    lvTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
+    lvTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
     pane.appendChild(lvTitle)
 
     const lvDesc = document.createElement('p')
     lvDesc.textContent = 'MJPEG: smooth 30fps preview (settings apply with brief pause). Polling: lower ~3fps (settings update without interruption).'
-    lvDesc.style.cssText = 'font-size: 0.75rem; color: #666; margin: 0 0 0.5rem; line-height: 1.4;'
+    lvDesc.style.cssText = 'font-size: 0.75rem; color: var(--color-text-muted); margin: 0 0 0.5rem; line-height: 1.4;'
     pane.appendChild(lvDesc)
 
     const liveviewBox = document.createElement('div')
-    liveviewBox.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+    liveviewBox.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;'
 
     const lvRow = document.createElement('div')
-    lvRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between;'
+    lvRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between;'
 
     const lvLabel = document.createElement('label')
     lvLabel.textContent = 'Liveview Mode'
-    lvLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    lvLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     lvRow.appendChild(lvLabel)
 
     const lvToggle = document.createElement('div')
-    lvToggle.style.cssText = 'display: flex; border: 1px solid #333; border-radius: 6px; overflow: hidden;'
+    lvToggle.style.cssText = 'display: flex; border: 1px solid var(--color-border); border-radius: 6px; overflow: hidden;'
 
     this.mjpegBtn = document.createElement('button')
     this.mjpegBtn.textContent = 'MJPEG'
@@ -718,18 +718,18 @@ export class Settings {
     liveviewBox.appendChild(lvRow)
 
     const autoPreviewRow = document.createElement('div')
-    autoPreviewRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #111; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    autoPreviewRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
 
     const autoPreviewLabel = document.createElement('label')
     autoPreviewLabel.textContent = 'Auto exposure during preview'
-    autoPreviewLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; cursor: pointer;'
+    autoPreviewLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; cursor: pointer;'
     autoPreviewRow.appendChild(autoPreviewLabel)
 
     this.autoPreviewTrack = document.createElement('div')
     this.autoPreviewThumb = document.createElement('div')
     const applyToggle = (on: boolean) => {
-      this.autoPreviewTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
-      this.autoPreviewThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+      this.autoPreviewTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? 'var(--color-accent)' : 'var(--color-border)'};`
+      this.autoPreviewThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'}; transition: left 150ms;`
     }
     applyToggle(!!this.settings.autoPreview)
     this.autoPreviewTrack.appendChild(this.autoPreviewThumb)
@@ -742,11 +742,11 @@ export class Settings {
     liveviewBox.appendChild(autoPreviewRow)
 
     const retryRow = document.createElement('div')
-    retryRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    retryRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
 
     const retryLabel = document.createElement('label')
     retryLabel.textContent = 'Liveview retry attempts'
-    retryLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    retryLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     retryRow.appendChild(retryLabel)
 
     const retryInput = document.createElement('input')
@@ -755,12 +755,12 @@ export class Settings {
     retryInput.max = '10'
     retryInput.value = String(this.settings.liveviewRetryAttempts || 1)
     retryInput.style.cssText = `
-      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px;
-      background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600;
+      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600;
       outline: none; text-align: center; box-sizing: border-box;
     `
-    retryInput.addEventListener('focus', () => { retryInput.style.borderColor = '#666'; retryInput.style.boxShadow = '0 0 0 1px #555' })
-    retryInput.addEventListener('blur', () => { retryInput.style.borderColor = '#333'; retryInput.style.boxShadow = 'none' })
+    retryInput.addEventListener('focus', () => { retryInput.style.borderColor = 'var(--color-text-muted)'; retryInput.style.boxShadow = '0 0 0 1px var(--color-text-muted)' })
+    retryInput.addEventListener('blur', () => { retryInput.style.borderColor = 'var(--color-border)'; retryInput.style.boxShadow = 'none' })
     retryInput.addEventListener('change', () => {
       let val = parseInt(retryInput.value, 10)
       if (isNaN(val)) val = 1
@@ -775,18 +775,18 @@ export class Settings {
     liveviewBox.appendChild(retryRow)
 
     const mirrorLiveRow = document.createElement('div')
-    mirrorLiveRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #111; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    mirrorLiveRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
 
     const mirrorLiveLabel = document.createElement('label')
     mirrorLiveLabel.textContent = 'Mirror live preview'
-    mirrorLiveLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; cursor: pointer;'
+    mirrorLiveLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; cursor: pointer;'
     mirrorLiveRow.appendChild(mirrorLiveLabel)
 
     this.mirrorLiveTrack = document.createElement('div')
     this.mirrorLiveThumb = document.createElement('div')
     const applyMirrorLive = (on: boolean) => {
-      this.mirrorLiveTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
-      this.mirrorLiveThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+      this.mirrorLiveTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? 'var(--color-accent)' : 'var(--color-border)'};`
+      this.mirrorLiveThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'}; transition: left 150ms;`
     }
     applyMirrorLive(!!this.settings.mirrorLivePreview)
     this.mirrorLiveTrack.appendChild(this.mirrorLiveThumb)
@@ -801,18 +801,18 @@ export class Settings {
     liveviewBox.appendChild(mirrorLiveRow)
 
     const mirrorPostSessionRow = document.createElement('div')
-    mirrorPostSessionRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    mirrorPostSessionRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
 
     const mirrorPostSessionLabel = document.createElement('label')
     mirrorPostSessionLabel.textContent = 'Mirror post-session preview'
-    mirrorPostSessionLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; cursor: pointer;'
+    mirrorPostSessionLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; cursor: pointer;'
     mirrorPostSessionRow.appendChild(mirrorPostSessionLabel)
 
     this.mirrorPostSessionTrack = document.createElement('div')
     this.mirrorPostSessionThumb = document.createElement('div')
     const applyMirrorPostSession = (on: boolean) => {
-      this.mirrorPostSessionTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
-      this.mirrorPostSessionThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+      this.mirrorPostSessionTrack.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? 'var(--color-accent)' : 'var(--color-border)'};`
+      this.mirrorPostSessionThumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'}; transition: left 150ms;`
     }
     applyMirrorPostSession(!!this.settings.mirrorPostSessionPreview)
     this.mirrorPostSessionTrack.appendChild(this.mirrorPostSessionThumb)
@@ -837,24 +837,24 @@ export class Settings {
     const section = document.createElement('div')
     const title = document.createElement('h3')
     title.textContent = 'Printing'
-    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;'
     section.appendChild(title)
 
     const box = document.createElement('div')
-    box.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
+    box.style.cssText = 'border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;'
 
     const mkToggleRow = (label: string, value: boolean, onChange: (on: boolean) => void, altBg: boolean) => {
       const row = document.createElement('div')
-      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? '#111' : '#191919'}; align-items: center; justify-content: space-between; border-top: 1px solid #252525;`
+      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? 'var(--color-surface)' : 'var(--color-surface-alt)'}; align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);`
       const lbl = document.createElement('label')
       lbl.textContent = label
-      lbl.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500; cursor: pointer;'
+      lbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; cursor: pointer;'
       row.appendChild(lbl)
       const track = document.createElement('div')
       const thumb = document.createElement('div')
       const apply = (on: boolean) => {
-        track.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? '#fff' : '#333'};`
-        thumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? '#000' : '#888'}; transition: left 150ms;`
+        track.style.cssText = `position: relative; width: 44px; height: 24px; border-radius: 12px; cursor: pointer; transition: background 150ms; flex-shrink: 0; background: ${on ? 'var(--color-accent)' : 'var(--color-border)'};`
+        thumb.style.cssText = `position: absolute; top: 3px; left: ${on ? '23px' : '3px'}; width: 18px; height: 18px; border-radius: 50%; background: ${on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'}; transition: left 150ms;`
       }
       apply(value)
       track.appendChild(thumb)
@@ -867,13 +867,13 @@ export class Settings {
 
     const mkSelectRow = (label: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void, altBg: boolean) => {
       const row = document.createElement('div')
-      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? '#111' : '#191919'}; align-items: center; justify-content: space-between; border-top: 1px solid #252525;`
+      row.style.cssText = `display: flex; padding: 0.75rem 1rem; background: ${altBg ? 'var(--color-surface)' : 'var(--color-surface-alt)'}; align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);`
       const lbl = document.createElement('label')
       lbl.textContent = label
-      lbl.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+      lbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
       row.appendChild(lbl)
       const select = document.createElement('select')
-      select.style.cssText = 'padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px; background: #0f0f0f; color: #fff; font-size: 0.8125rem; outline: none; cursor: pointer; max-width: 55%;'
+      select.style.cssText = 'padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.8125rem; outline: none; cursor: pointer; max-width: 55%;'
       for (const opt of options) {
         const el = document.createElement('option')
         el.value = opt.value
@@ -902,17 +902,17 @@ export class Settings {
 
     // Copies
     const copiesRow = document.createElement('div')
-    copiesRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: #191919; align-items: center; justify-content: space-between; border-top: 1px solid #252525;'
+    copiesRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
     const copiesLabel = document.createElement('label')
     copiesLabel.textContent = 'Copies'
-    copiesLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    copiesLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     copiesRow.appendChild(copiesLabel)
     const copiesInput = document.createElement('input')
     copiesInput.type = 'number'
     copiesInput.min = '1'
     copiesInput.max = '20'
     copiesInput.value = String(ps.copies || 1)
-    copiesInput.style.cssText = 'width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px; background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600; outline: none; text-align: center; box-sizing: border-box;'
+    copiesInput.style.cssText = 'width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600; outline: none; text-align: center; box-sizing: border-box;'
     copiesInput.addEventListener('change', () => {
       let val = parseInt(copiesInput.value, 10)
       if (isNaN(val)) val = 1
@@ -946,7 +946,7 @@ export class Settings {
 
     const testBtn = document.createElement('button')
     testBtn.textContent = 'Test Print'
-    testBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid #333; border-radius: 6px; background: #111; color: #ccc; font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
+    testBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text-sub); font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
     testBtn.addEventListener('click', async () => {
       testBtn.disabled = true
       testBtn.textContent = 'Printing...'
@@ -962,7 +962,7 @@ export class Settings {
 
     const syncBtn = document.createElement('button')
     syncBtn.textContent = 'Sync Frames'
-    syncBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid #333; border-radius: 6px; background: #111; color: #ccc; font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
+    syncBtn.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text-sub); font-size: 0.8125rem; font-weight: 600; cursor: pointer;'
     syncBtn.addEventListener('click', async () => {
       syncBtn.disabled = true
       syncBtn.textContent = 'Syncing...'
@@ -1013,7 +1013,7 @@ export class Settings {
 
     const title = document.createElement('h3')
     title.textContent = 'Upload Queue & Diagnostics'
-    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
     headerRow.appendChild(title)
 
     const controls = document.createElement('div')
@@ -1021,16 +1021,16 @@ export class Settings {
 
     const pauseBtn = document.createElement('button')
     pauseBtn.textContent = 'Pause Uploads'
-    pauseBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid #555; border-radius: 4px; background: #222; color: #fff; font-size: 0.75rem; cursor: pointer;'
+    pauseBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid var(--color-text-muted); border-radius: 4px; background: var(--color-surface-alt); color: var(--color-accent); font-size: 0.75rem; cursor: pointer;'
     
     const isPausedCheck = async () => {
       const paused = await window.snapsync?.isQueuePaused()
       if (paused) {
         pauseBtn.textContent = 'Resume Uploads'
-        pauseBtn.style.background = '#4CAF50'
+        pauseBtn.style.background = 'var(--color-success)'
       } else {
         pauseBtn.textContent = 'Pause Uploads'
-        pauseBtn.style.background = '#222'
+        pauseBtn.style.background = 'var(--color-surface-alt)'
       }
     }
     isPausedCheck()
@@ -1045,12 +1045,12 @@ export class Settings {
 
     const diagBtn = document.createElement('button')
     diagBtn.textContent = 'Full Diagnostics'
-    diagBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid #555; border-radius: 4px; background: #222; color: #fff; font-size: 0.75rem; cursor: pointer;'
+    diagBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid var(--color-text-muted); border-radius: 4px; background: var(--color-surface-alt); color: var(--color-accent); font-size: 0.75rem; cursor: pointer;'
     diagBtn.addEventListener('click', () => this.showDiagnosticsModal())
     
     const clearHistoryBtn = document.createElement('button')
     clearHistoryBtn.textContent = 'Clear Cache & History'
-    clearHistoryBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; background: rgba(239, 68, 68, 0.1); color: #ef4444; font-size: 0.75rem; cursor: pointer; transition: background 150ms;'
+    clearHistoryBtn.style.cssText = 'padding: 0.375rem 0.75rem; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; background: rgba(239, 68, 68, 0.1); color: var(--color-error); font-size: 0.75rem; cursor: pointer; transition: background 150ms;'
     clearHistoryBtn.onmouseenter = () => { clearHistoryBtn.style.background = 'rgba(239, 68, 68, 0.2)' }
     clearHistoryBtn.onmouseleave = () => { clearHistoryBtn.style.background = 'rgba(239, 68, 68, 0.1)' }
     clearHistoryBtn.addEventListener('click', async () => {
@@ -1067,7 +1067,7 @@ export class Settings {
     section.appendChild(headerRow)
 
     const listContainer = document.createElement('div')
-    listContainer.style.cssText = 'background: #111; border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;'
+    listContainer.style.cssText = 'background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;'
     section.appendChild(listContainer)
 
     let refreshInterval: any
@@ -1077,29 +1077,29 @@ export class Settings {
         const recent = await window.snapsync?.getRecentUploads(3) || []
         listContainer.innerHTML = ''
         if (recent.length === 0) {
-          listContainer.innerHTML = '<div style="padding: 1rem; color: #555; font-size: 0.75rem; text-align: center;">No recent uploads</div>'
+          listContainer.innerHTML = '<div style="padding: 1rem; color: var(--color-text-muted); font-size: 0.75rem; text-align: center;">No recent uploads</div>'
           return
         }
 
         for (const job of recent) {
           const row = document.createElement('div')
-          row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid #222; font-size: 0.75rem;'
+          row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--color-surface-alt); font-size: 0.75rem;'
           
-          let statusColor = '#888'
-          if (job.status === 'completed') statusColor = '#4CAF50'
-          else if (job.status === 'failed') statusColor = '#f44336'
-          else if (job.status === 'uploading') statusColor = '#2196F3'
+          let statusColor = 'var(--color-text-sub)'
+          if (job.status === 'completed') statusColor = 'var(--color-success)'
+          else if (job.status === 'failed') statusColor = 'var(--color-error)'
+          else if (job.status === 'uploading') statusColor = 'var(--color-info)'
 
           const left = document.createElement('div')
           left.style.cssText = 'display: flex; flex-direction: column; gap: 0.25rem;'
           left.innerHTML = `
-            <div style="color: #ccc; font-weight: 500;">Session: ${job.sessionId}</div>
-            <div style="color: #666; font-size: 0.65rem; margin-top: 2px;">${formatDateTime(job.createdAt)}</div>
+            <div style="color: var(--color-text-sub); font-weight: 500;">Session: ${job.sessionId}</div>
+            <div style="color: var(--color-text-muted); font-size: 0.65rem; margin-top: 2px;">${formatDateTime(job.createdAt)}</div>
             <div style="color: ${statusColor}; margin-top: 4px;">${job.status.toUpperCase()}</div>
           `
 
           const stats = document.createElement('div')
-          stats.style.cssText = 'display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-end; color: #888;'
+          stats.style.cssText = 'display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-end; color: var(--color-text-sub);'
           
           if (job.status === 'uploading' || job.status === 'completed') {
             const sizeStr = job.sizeBytes ? (job.sizeBytes / (1024 * 1024)).toFixed(2) + ' MB' : 'Unknown size'
@@ -1121,7 +1121,7 @@ export class Settings {
           if (job.status === 'failed') {
             const retryBtn = document.createElement('button')
             retryBtn.textContent = 'Retry'
-            retryBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: #333; color: #fff; border-radius: 4px; cursor: pointer;'
+            retryBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: var(--color-border); color: var(--color-accent); border-radius: 4px; cursor: pointer;'
             retryBtn.addEventListener('click', async () => {
               await window.snapsync?.retryUploadJob(job.id)
               refreshList()
@@ -1132,7 +1132,7 @@ export class Settings {
           if (job.status === 'uploading' || job.status === 'pending') {
             const stopBtn = document.createElement('button')
             stopBtn.textContent = 'Stop'
-            stopBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: #4a1c1c; color: #f44336; border-radius: 4px; cursor: pointer;'
+            stopBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: var(--color-surface-alt); color: var(--color-error); border-radius: 4px; cursor: pointer;'
             stopBtn.addEventListener('click', async () => {
               await window.snapsync?.cancelUploadJob(job.id)
               refreshList()
@@ -1171,11 +1171,11 @@ export class Settings {
   
   private createAppSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const title = document.createElement('h3')
     title.textContent = 'App'
-    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0 0 1rem; text-transform: uppercase; letter-spacing: 0.05em;'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0 0 1rem; text-transform: uppercase; letter-spacing: 0.05em;'
     section.appendChild(title)
 
     // Screen Mode Dropdown
@@ -1183,7 +1183,7 @@ export class Settings {
     screenModeRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;'
     const smLabel = document.createElement('label')
     smLabel.textContent = 'Screen Mode'
-    smLabel.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    smLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     screenModeRow.appendChild(smLabel)
 
     this.smSelect = document.createElement('select')
@@ -1220,10 +1220,10 @@ export class Settings {
     const timeoutLabel = document.createElement('div')
     const tTitle = document.createElement('div')
     tTitle.textContent = 'Inactivity Timeout (s)'
-    tTitle.style.cssText = 'font-size: 0.875rem; color: #ccc; font-weight: 500;'
+    tTitle.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
     const tDesc = document.createElement('div')
     tDesc.textContent = '0 to disable'
-    tDesc.style.cssText = 'font-size: 0.75rem; color: #666;'
+    tDesc.style.cssText = 'font-size: 0.75rem; color: var(--color-text-muted);'
     timeoutLabel.appendChild(tTitle)
     timeoutLabel.appendChild(tDesc)
     timeoutRow.appendChild(timeoutLabel)
@@ -1233,8 +1233,8 @@ export class Settings {
     timeoutInput.min = '0'
     timeoutInput.value = String(this.settings.inactivityTimeout ?? 30)
     timeoutInput.style.cssText = `
-      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px;
-      background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600;
+      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600;
       outline: none; text-align: center; box-sizing: border-box;
     `
     timeoutInput.addEventListener('change', () => {
@@ -1253,11 +1253,11 @@ export class Settings {
     closeBtn.textContent = 'Close Photobooth'
     closeBtn.style.cssText = `
       width: 100%; padding: 0.75rem; border: none; border-radius: 6px;
-      background: #cc3333; color: white; font-size: 0.875rem; font-weight: 600;
+      background: var(--color-error); color: white; font-size: 0.875rem; font-weight: 600;
       cursor: pointer; margin-top: 0.5rem; transition: background 0.1s;
     `
-    closeBtn.addEventListener('mouseenter', () => closeBtn.style.background = '#e63939')
-    closeBtn.addEventListener('mouseleave', () => closeBtn.style.background = '#cc3333')
+    closeBtn.addEventListener('mouseenter', () => closeBtn.style.background = 'var(--color-error)')
+    closeBtn.addEventListener('mouseleave', () => closeBtn.style.background = 'var(--color-error)')
     closeBtn.addEventListener('click', () => {
       if (confirm('Are you sure you want to close the photobooth client?')) {
         window.snapsync?.closeApp()
@@ -1270,11 +1270,11 @@ export class Settings {
 
   private createServerSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const label = document.createElement('h3')
     label.textContent = 'SERVER URL'
-    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: #888; margin: 0 0 1rem; letter-spacing: 0.05em;'
+    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: var(--color-text-sub); margin: 0 0 1rem; letter-spacing: 0.05em;'
     section.appendChild(label)
 
     const row = document.createElement('div')
@@ -1284,16 +1284,16 @@ export class Settings {
     this.serverInput.type = 'text'
     this.serverInput.value = this.settings.serverUrl
     this.serverInput.style.cssText = `
-      flex: 1; padding: 0.625rem; border: 1px solid #333; border-radius: 6px;
-      background: #111; color: #fff; font-size: 0.875rem; outline: none;
+      flex: 1; padding: 0.625rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-surface); color: var(--color-accent); font-size: 0.875rem; outline: none;
     `
     row.appendChild(this.serverInput)
 
     const testBtn = document.createElement('button')
     testBtn.textContent = 'Test'
     testBtn.style.cssText = `
-      padding: 0.625rem 1rem; border: 1px solid #555; border-radius: 6px;
-      background: #222; color: #fff; font-size: 0.8125rem; cursor: pointer;
+      padding: 0.625rem 1rem; border: 1px solid var(--color-text-muted); border-radius: 6px;
+      background: var(--color-surface-alt); color: var(--color-accent); font-size: 0.8125rem; cursor: pointer;
       white-space: nowrap;
     `
     row.appendChild(testBtn)
@@ -1311,14 +1311,14 @@ export class Settings {
       try {
         const res = await fetch(`${url}/api/health`)
         if (res.ok) {
-          this.statusText.style.color = '#4caf50'
+          this.statusText.style.color = 'var(--color-success)'
           this.statusText.textContent = 'Connected'
         } else {
-          this.statusText.style.color = '#f44336'
+          this.statusText.style.color = 'var(--color-error)'
           this.statusText.textContent = `Server returned ${res.status}`
         }
       } catch {
-        this.statusText.style.color = '#f44336'
+        this.statusText.style.color = 'var(--color-error)'
         this.statusText.textContent = 'Could not reach server'
       }
       testBtn.disabled = false
@@ -1339,16 +1339,16 @@ export class Settings {
 
   private createOtpSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const label = document.createElement('h3')
     label.textContent = 'EVENT OTP'
-    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: #888; margin: 0 0 1rem; letter-spacing: 0.05em;'
+    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: var(--color-text-sub); margin: 0 0 1rem; letter-spacing: 0.05em;'
     section.appendChild(label)
 
     const desc = document.createElement('p')
     desc.textContent = '6-digit code from the operator dashboard.'
-    desc.style.cssText = 'font-size: 0.75rem; color: #666; margin: 0 0 0.5rem; line-height: 1.4;'
+    desc.style.cssText = 'font-size: 0.75rem; color: var(--color-text-muted); margin: 0 0 0.5rem; line-height: 1.4;'
     section.appendChild(desc)
 
     const row = document.createElement('div')
@@ -1361,8 +1361,8 @@ export class Settings {
     input.value = this.settings.otp || ''
     input.style.cssText = `
       flex: 1; font-size: 1.5rem; font-family: monospace; letter-spacing: 0.5rem;
-      padding: 0.625rem; background: #111; border: 1px solid #333;
-      border-radius: 8px; color: #fff; text-align: center;
+      padding: 0.625rem; background: var(--color-surface); border: 1px solid var(--color-border);
+      border-radius: 8px; color: var(--color-accent); text-align: center;
       outline: none;
     `
     input.addEventListener('input', () => {
@@ -1374,8 +1374,8 @@ export class Settings {
     const testBtn = document.createElement('button')
     testBtn.textContent = 'Test'
     testBtn.style.cssText = `
-      padding: 0.625rem 1rem; border: 1px solid #555; border-radius: 8px;
-      background: #222; color: #fff; font-size: 0.8125rem; cursor: pointer;
+      padding: 0.625rem 1rem; border: 1px solid var(--color-text-muted); border-radius: 8px;
+      background: var(--color-surface-alt); color: var(--color-accent); font-size: 0.8125rem; cursor: pointer;
       white-space: nowrap;
     `
     row.appendChild(testBtn)
@@ -1388,7 +1388,7 @@ export class Settings {
     testBtn.addEventListener('click', async () => {
       const otpVal = input.value.trim()
       if (otpVal.length !== 6) {
-        result.innerHTML = '<div style="color:#f44336;font-size:0.75rem;">Enter a 6-digit OTP</div>'
+        result.innerHTML = '<div style="color:var(--color-error);font-size:0.75rem;">Enter a 6-digit OTP</div>'
         return
       }
       testBtn.disabled = true
@@ -1404,10 +1404,10 @@ export class Settings {
           connectBoothSocket(url, otpVal)
           this.refreshConnectionStatus()
         } else {
-          result.innerHTML = `<div style="background:#1a1a1a;border:1px solid #3a1a1a;border-radius:8px;padding:0.75rem;color:#f44336;font-size:0.8125rem;">${data.error || 'Invalid OTP'}</div>`
+          result.innerHTML = `<div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:0.75rem;color:var(--color-error);font-size:0.8125rem;">${data.error || 'Invalid OTP'}</div>`
         }
       } catch {
-        result.innerHTML = '<div style="background:#1a1a1a;border:1px solid #3a1a1a;border-radius:8px;padding:0.75rem;color:#f44336;font-size:0.8125rem;">Could not reach server</div>'
+        result.innerHTML = '<div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:0.75rem;color:var(--color-error);font-size:0.8125rem;">Could not reach server</div>'
       }
       testBtn.disabled = false
       testBtn.textContent = 'Test'
@@ -1419,16 +1419,16 @@ export class Settings {
 
   private createPasscodeSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const label = document.createElement('h3')
     label.textContent = 'APP SETTINGS PASSCODE'
-    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: #888; margin: 0 0 1rem; letter-spacing: 0.05em;'
+    label.style.cssText = 'font-size: 0.8125rem; font-weight: 700; color: var(--color-text-sub); margin: 0 0 1rem; letter-spacing: 0.05em;'
     section.appendChild(label)
 
     const desc = document.createElement('p')
     desc.textContent = 'Optional. Lock settings page with a passcode. (Bypassed if not connected to an event)'
-    desc.style.cssText = 'font-size: 0.75rem; color: #666; margin: 0 0 0.5rem; line-height: 1.4;'
+    desc.style.cssText = 'font-size: 0.75rem; color: var(--color-text-muted); margin: 0 0 0.5rem; line-height: 1.4;'
     section.appendChild(desc)
 
     const row = document.createElement('div')
@@ -1441,8 +1441,8 @@ export class Settings {
     input.value = this.settings.settingsPasscode || ''
     input.style.cssText = `
       flex: 1; font-size: 1rem; padding: 0.625rem;
-      background: #111; border: 1px solid #333;
-      border-radius: 8px; color: #fff; text-align: center;
+      background: var(--color-surface); border: 1px solid var(--color-border);
+      border-radius: 8px; color: var(--color-accent); text-align: center;
       outline: none;
     `
 
@@ -1454,8 +1454,8 @@ export class Settings {
     const revealBtn = document.createElement('button')
     revealBtn.textContent = 'Show'
     revealBtn.style.cssText = `
-      padding: 0.625rem 1rem; border: 1px solid #555; border-radius: 8px;
-      background: #222; color: #fff; font-size: 0.8125rem; cursor: pointer;
+      padding: 0.625rem 1rem; border: 1px solid var(--color-text-muted); border-radius: 8px;
+      background: var(--color-surface-alt); color: var(--color-accent); font-size: 0.8125rem; cursor: pointer;
     `
     revealBtn.addEventListener('click', () => {
       if (input.type === 'password') {
@@ -1480,17 +1480,17 @@ export class Settings {
 
   private createCameraSourceSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const title = document.createElement('h3')
     title.textContent = 'Camera Source'
-    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0 0 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0 0 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;'
     section.appendChild(title)
 
     // Segmented control
     const segRow = document.createElement('div')
     segRow.style.cssText = `
-      display: flex; border: 1px solid #333; border-radius: 8px; overflow: hidden;
+      display: flex; border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden;
       margin-bottom: 0.75rem;
     `
 
@@ -1515,7 +1515,7 @@ export class Settings {
 
     // DSLR status line (model name or "Not detected")
     this.dslrStatusEl = document.createElement('div')
-    this.dslrStatusEl.style.cssText = 'font-size: 0.75rem; color: #666; min-height: 1.2em; margin-bottom: 0.375rem;'
+    this.dslrStatusEl.style.cssText = 'font-size: 0.75rem; color: var(--color-text-muted); min-height: 1.2em; margin-bottom: 0.375rem;'
     section.appendChild(this.dslrStatusEl)
 
     this.dslrSelectContainer = document.createElement('div')
@@ -1523,8 +1523,8 @@ export class Settings {
     
     this.dslrSelect = document.createElement('select')
     this.dslrSelect.style.cssText = `
-      width: 100%; padding: 0.625rem; border: 1px solid #333;
-      border-radius: 8px; background: #222; color: #fff;
+      width: 100%; padding: 0.625rem; border: 1px solid var(--color-border);
+      border-radius: 8px; background: var(--color-surface-alt); color: var(--color-accent);
       font-size: 0.8125rem; outline: none; margin-top: 0.375rem;
     `
     this.dslrSelect.addEventListener('change', () => {
@@ -1540,8 +1540,8 @@ export class Settings {
     this.dslrScanBtn.textContent = 'Scan for Camera'
     this.dslrScanBtn.id = 'dslr-scan-btn'
     this.dslrScanBtn.style.cssText = `
-      padding: 0.375rem 0.875rem; border: 1px solid #444; border-radius: 6px;
-      background: #222; color: #ccc; font-size: 0.75rem; cursor: pointer;
+      padding: 0.375rem 0.875rem; border: 1px solid var(--color-text-muted); border-radius: 6px;
+      background: var(--color-surface-alt); color: var(--color-text-sub); font-size: 0.75rem; cursor: pointer;
     `
     const updateWbChoices = (choices?: string[]) => {
       if (choices && choices.length > 0) {
@@ -1579,7 +1579,7 @@ export class Settings {
         }
 
         if (result?.connected) {
-          this.dslrStatusEl.style.color = '#4caf50'
+          this.dslrStatusEl.style.color = 'var(--color-success)'
           this.dslrStatusEl.textContent = `● Connected — ${result.model || 'Unknown camera'}`
 
           if (result.cameras && result.cameras.length > 1) {
@@ -1594,11 +1594,11 @@ export class Settings {
             this.dslrSelectContainer.style.display = 'block'
           }
         } else {
-          this.dslrStatusEl.style.color = '#f44336'
+          this.dslrStatusEl.style.color = 'var(--color-error)'
           this.dslrStatusEl.textContent = '● No camera detected — check USB cable'
         }
       } catch {
-        this.dslrStatusEl.style.color = '#f44336'
+        this.dslrStatusEl.style.color = 'var(--color-error)'
         this.dslrStatusEl.textContent = '● Detection failed'
       }
       this.dslrScanBtn.disabled = false
@@ -1611,8 +1611,8 @@ export class Settings {
     this.dslrKillPtpBtn.textContent = 'Kill Camera Daemon'
     this.dslrKillPtpBtn.id = 'dslr-kill-ptp-btn'
     this.dslrKillPtpBtn.style.cssText = `
-      padding: 0.375rem 0.875rem; border: 1px solid #c0392b; border-radius: 6px;
-      background: #2a0f0d; color: #e74c3c; font-size: 0.75rem; cursor: pointer;
+      padding: 0.375rem 0.875rem; border: 1px solid var(--color-error); border-radius: 6px;
+      background: var(--color-surface); color: var(--color-error); font-size: 0.75rem; cursor: pointer;
       margin-left: 0.5rem;
     `
     this.dslrKillPtpBtn.addEventListener('click', async () => {
@@ -1622,24 +1622,24 @@ export class Settings {
         const result = await window.snapsync?.killPtpDaemon()
         if (result?.success) {
           this.dslrStatusEl.textContent = '● Daemon killed — re-scanning…'
-          this.dslrStatusEl.style.color = '#f0ad4e'
+          this.dslrStatusEl.style.color = 'var(--color-warning)'
           // Auto re-scan after killing
           const detectResult = await window.snapsync?.detectDslr()
           this.dslrModel = detectResult?.model || ''
           this.refreshLvToggle()
           if (detectResult?.connected) {
-            this.dslrStatusEl.style.color = '#4caf50'
+            this.dslrStatusEl.style.color = 'var(--color-success)'
             this.dslrStatusEl.textContent = `● Connected — ${detectResult.model || 'Unknown camera'}`
           } else {
-            this.dslrStatusEl.style.color = '#f44336'
+            this.dslrStatusEl.style.color = 'var(--color-error)'
             this.dslrStatusEl.textContent = '● No camera detected — check USB cable'
           }
         } else {
-          this.dslrStatusEl.style.color = '#f44336'
+          this.dslrStatusEl.style.color = 'var(--color-error)'
           this.dslrStatusEl.textContent = '● Failed to kill daemon'
         }
       } catch {
-        this.dslrStatusEl.style.color = '#f44336'
+        this.dslrStatusEl.style.color = 'var(--color-error)'
         this.dslrStatusEl.textContent = '● Failed to kill daemon'
       }
       this.dslrKillPtpBtn.disabled = false
@@ -1670,8 +1670,8 @@ export class Settings {
   private refreshCameraSourceUI() {
     const isDslr = this.settings.cameraMode === 'dslr'
 
-    const active = 'background: #fff; color: #000;'
-    const inactive = 'background: #111; color: #888;'
+    const active = 'background: var(--color-accent); color: var(--color-accent-fg);'
+    const inactive = 'background: var(--color-surface); color: var(--color-text-sub);'
     this.webcamModeBtn.style.cssText = `flex: 1; padding: 0.625rem; font-size: 0.8125rem; font-weight: 600; border: none; cursor: pointer; transition: background 150ms; ${isDslr ? inactive : active}`
     this.dslrModeBtn.style.cssText = `flex: 1; padding: 0.625rem; font-size: 0.8125rem; font-weight: 600; border: none; cursor: pointer; transition: background 150ms; ${isDslr ? active : inactive}`
 
@@ -1708,11 +1708,11 @@ export class Settings {
 
   private createDevicesSection(): HTMLDivElement {
     const section = document.createElement('div')
-    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid #2a2a2a;'
+    section.style.cssText = 'margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border);'
 
     const title = document.createElement('h3')
     title.textContent = 'Devices'
-    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0 0 1rem; text-transform: uppercase; letter-spacing: 0.05em;'
+    title.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: var(--color-text-sub); margin: 0 0 1rem; text-transform: uppercase; letter-spacing: 0.05em;'
     section.appendChild(title)
 
     // Wrap webcam camera select so we can hide it in DSLR mode
@@ -1747,15 +1747,15 @@ export class Settings {
   private selectStyle(): string {
     return `
       width: 100%; padding: 0.5rem; margin-bottom: 0.75rem;
-      border: 1px solid #333; border-radius: 6px;
-      background: #111; color: #fff; font-size: 0.8125rem; outline: none;
+      border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-surface); color: var(--color-accent); font-size: 0.8125rem; outline: none;
     `
   }
 
   private createSelectLabel(text: string, select: HTMLSelectElement): HTMLLabelElement {
     const label = document.createElement('label')
     label.textContent = text
-    label.style.cssText = 'display: block; font-size: 0.75rem; color: #888; margin-bottom: 0.25rem;'
+    label.style.cssText = 'display: block; font-size: 0.75rem; color: var(--color-text-sub); margin-bottom: 0.25rem;'
     return label
   }
 
@@ -1803,11 +1803,11 @@ export class Settings {
     isEven: boolean
   ): HTMLDivElement {
     const field = document.createElement('div')
-    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? '#191919' : '#111'}; border-bottom: 1px solid #252525;`
+    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? 'var(--color-surface-alt)' : 'var(--color-surface)'}; border-bottom: 1px solid var(--color-border);`
 
     const lbl = document.createElement('label')
     lbl.textContent = label
-    lbl.style.cssText = 'font-size: 0.8125rem; color: #ccc; font-weight: 500;'
+    lbl.style.cssText = 'font-size: 0.8125rem; color: var(--color-text-sub); font-weight: 500;'
     field.appendChild(lbl)
 
     const input = document.createElement('input')
@@ -1816,15 +1816,15 @@ export class Settings {
     input.max = String(max)
     input.value = String(currentValue)
     input.style.cssText = `
-      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px;
-      background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600;
+      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600;
       outline: none; text-align: center; box-sizing: border-box;
     `
 
     this.numInputs.push(input)
 
-    input.addEventListener('focus', () => { input.style.borderColor = '#666'; input.style.boxShadow = '0 0 0 1px #555' })
-    input.addEventListener('blur', () => { input.style.borderColor = '#333'; input.style.boxShadow = 'none' })
+    input.addEventListener('focus', () => { input.style.borderColor = 'var(--color-text-muted)'; input.style.boxShadow = '0 0 0 1px var(--color-text-muted)' })
+    input.addEventListener('blur', () => { input.style.borderColor = 'var(--color-border)'; input.style.boxShadow = 'none' })
 
     input.addEventListener('change', () => {
       let val = parseInt(input.value, 10)
@@ -1848,11 +1848,11 @@ export class Settings {
     isEven: boolean
   ): HTMLDivElement {
     const field = document.createElement('div')
-    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? '#191919' : '#111'}; border-bottom: 1px solid #252525;`
+    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? 'var(--color-surface-alt)' : 'var(--color-surface)'}; border-bottom: 1px solid var(--color-border);`
 
     const lbl = document.createElement('label')
     lbl.textContent = label
-    lbl.style.cssText = 'font-size: 0.8125rem; color: #ccc; font-weight: 500;'
+    lbl.style.cssText = 'font-size: 0.8125rem; color: var(--color-text-sub); font-weight: 500;'
     field.appendChild(lbl)
 
     const input = document.createElement('input')
@@ -1862,15 +1862,15 @@ export class Settings {
     input.step = String(step)
     input.value = String(currentValue)
     input.style.cssText = `
-      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px;
-      background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600;
+      width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600;
       outline: none; text-align: center; box-sizing: border-box;
     `
 
     this.numInputs.push(input)
 
-    input.addEventListener('focus', () => { input.style.borderColor = '#666'; input.style.boxShadow = '0 0 0 1px #555' })
-    input.addEventListener('blur', () => { input.style.borderColor = '#333'; input.style.boxShadow = 'none' })
+    input.addEventListener('focus', () => { input.style.borderColor = 'var(--color-text-muted)'; input.style.boxShadow = '0 0 0 1px var(--color-text-muted)' })
+    input.addEventListener('blur', () => { input.style.borderColor = 'var(--color-border)'; input.style.boxShadow = 'none' })
 
     input.addEventListener('change', () => {
       let val = parseFloat(input.value)
@@ -1891,26 +1891,26 @@ export class Settings {
     isEven: boolean
   ): HTMLDivElement {
     const field = document.createElement('div')
-    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? '#191919' : '#111'}; border-bottom: 1px solid #252525;`
+    field.style.cssText = `display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: ${isEven ? 'var(--color-surface-alt)' : 'var(--color-surface)'}; border-bottom: 1px solid var(--color-border);`
 
     const lbl = document.createElement('label')
     lbl.textContent = label
-    lbl.style.cssText = 'font-size: 0.8125rem; color: #ccc; font-weight: 500;'
+    lbl.style.cssText = 'font-size: 0.8125rem; color: var(--color-text-sub); font-weight: 500;'
     field.appendChild(lbl)
 
     const input = document.createElement('input')
     input.type = 'text'
     input.value = currentValue
     input.style.cssText = `
-      width: 100px; padding: 0.375rem 0.5rem; border: 1px solid #333; border-radius: 6px;
-      background: #0f0f0f; color: #fff; font-size: 0.875rem; font-weight: 600;
+      width: 100px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px;
+      background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600;
       outline: none; text-align: center; box-sizing: border-box;
     `
 
     this.strInputs.push(input)
 
-    input.addEventListener('focus', () => { input.style.borderColor = '#666'; input.style.boxShadow = '0 0 0 1px #555' })
-    input.addEventListener('blur', () => { input.style.borderColor = '#333'; input.style.boxShadow = 'none' })
+    input.addEventListener('focus', () => { input.style.borderColor = 'var(--color-text-muted)'; input.style.boxShadow = '0 0 0 1px var(--color-text-muted)' })
+    input.addEventListener('blur', () => { input.style.borderColor = 'var(--color-border)'; input.style.boxShadow = 'none' })
 
     input.addEventListener('change', () => {
       let val = input.value.trim()
@@ -1926,8 +1926,8 @@ export class Settings {
   private refreshLvToggle() {
     const mode = this.settings.liveviewMode || 'mjpeg'
     const isCanon = this.dslrModel.toLowerCase().includes('canon')
-    this.mjpegBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'mjpeg' ? 'background: #fff; color: #000;' : 'background: #111; color: #888;'}`
-    this.pollingBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: ${isCanon ? 'not-allowed' : 'pointer'}; ${mode === 'polling' ? 'background: #fff; color: #000;' : isCanon ? 'background: #111; color: #444;' : 'background: #111; color: #888;'}`
+    this.mjpegBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: pointer; ${mode === 'mjpeg' ? 'background: var(--color-accent); color: var(--color-accent-fg);' : 'background: var(--color-surface); color: var(--color-text-sub);'}`
+    this.pollingBtn.style.cssText = `padding: 0.375rem 0.75rem; font-size: 0.75rem; font-weight: 600; border: none; cursor: ${isCanon ? 'not-allowed' : 'pointer'}; ${mode === 'polling' ? 'background: var(--color-accent); color: var(--color-accent-fg);' : isCanon ? 'background: var(--color-surface); color: var(--color-text-muted);' : 'background: var(--color-surface); color: var(--color-text-sub);'}`
     this.pollingBtn.title = isCanon ? 'Polling not supported on Canon DSLRs (fires shutter instead of live preview)' : ''
   }
 
@@ -1935,30 +1935,30 @@ export class Settings {
     this.refreshLvToggle()
     if (this.autoPreviewTrack) {
       const on = !!this.settings.autoPreview
-      this.autoPreviewTrack.style.background = on ? '#fff' : '#333'
+      this.autoPreviewTrack.style.background = on ? 'var(--color-accent)' : 'var(--color-border)'
       this.autoPreviewThumb.style.left = on ? '23px' : '3px'
-      this.autoPreviewThumb.style.background = on ? '#000' : '#888'
+      this.autoPreviewThumb.style.background = on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'
     }
 
     if (this.mirrorLiveTrack) {
       const on = !!this.settings.mirrorLivePreview
-      this.mirrorLiveTrack.style.background = on ? '#fff' : '#333'
+      this.mirrorLiveTrack.style.background = on ? 'var(--color-accent)' : 'var(--color-border)'
       this.mirrorLiveThumb.style.left = on ? '23px' : '3px'
-      this.mirrorLiveThumb.style.background = on ? '#000' : '#888'
+      this.mirrorLiveThumb.style.background = on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'
     }
 
     if (this.mirrorPostSessionTrack) {
       const on = !!this.settings.mirrorPostSessionPreview
-      this.mirrorPostSessionTrack.style.background = on ? '#fff' : '#333'
+      this.mirrorPostSessionTrack.style.background = on ? 'var(--color-accent)' : 'var(--color-border)'
       this.mirrorPostSessionThumb.style.left = on ? '23px' : '3px'
-      this.mirrorPostSessionThumb.style.background = on ? '#000' : '#888'
+      this.mirrorPostSessionThumb.style.background = on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'
     }
 
     if (this.disableShutterCueTrack) {
       const on = !!this.settings.disableShutterCue
-      this.disableShutterCueTrack.style.background = on ? '#fff' : '#333'
+      this.disableShutterCueTrack.style.background = on ? 'var(--color-accent)' : 'var(--color-border)'
       this.disableShutterCueThumb.style.left = on ? '23px' : '3px'
-      this.disableShutterCueThumb.style.background = on ? '#000' : '#888'
+      this.disableShutterCueThumb.style.background = on ? 'var(--color-accent-fg)' : 'var(--color-text-sub)'
     }
 
     if (this.passcodeInput) {
@@ -2034,32 +2034,32 @@ export class Settings {
     if (boothSocket?.connected) {
       if (this.connectedEvent) {
         this.connectionStatus.innerHTML = `
-          <div style="width:100%;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:0.75rem;box-sizing:border-box;">
+          <div style="width:100%;background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;padding:0.75rem;box-sizing:border-box;">
             <div style="display:flex;align-items:center;gap:0.375rem;margin-bottom:0.5rem;">
-              <span style="color:#4caf50;font-size:0.8125rem;">●</span>
-              <span style="color:#4caf50;font-size:0.8125rem;font-weight:500;">Connected</span>
+              <span style="color:var(--color-success);font-size:0.8125rem;">●</span>
+              <span style="color:var(--color-success);font-size:0.8125rem;font-weight:500;">Connected</span>
             </div>
-            <div style="color:#fff;font-weight:600;font-size:0.9375rem;margin-bottom:0.25rem;">${this.connectedEvent.name}</div>
-            <div style="color:#888;font-size:0.75rem;margin-bottom:0.125rem;">${this.connectedEvent.date}</div>
-            <div style="color:#666;font-size:0.75rem;margin-bottom:0.5rem;">${this.connectedEvent.description}</div>
-            <button id="disconnect-otp-btn" style="padding:0.375rem 0.75rem;background:#3a1a1a;color:#f44336;border:1px solid #5a2a2a;border-radius:6px;font-size:0.75rem;cursor:pointer;">Disconnect</button>
+            <div style="color:var(--color-accent);font-weight:600;font-size:0.9375rem;margin-bottom:0.25rem;">${this.connectedEvent.name}</div>
+            <div style="color:var(--color-text-sub);font-size:0.75rem;margin-bottom:0.125rem;">${this.connectedEvent.date}</div>
+            <div style="color:var(--color-text-muted);font-size:0.75rem;margin-bottom:0.5rem;">${this.connectedEvent.description}</div>
+            <button id="disconnect-otp-btn" style="padding:0.375rem 0.75rem;background:var(--color-border);color:var(--color-error);border:1px solid var(--color-border);border-radius:6px;font-size:0.75rem;cursor:pointer;">Disconnect</button>
           </div>
         `
       } else {
         this.connectionStatus.innerHTML = `
           <div style="display:flex;align-items:center;gap:0.5rem;">
-            <span style="color:#4caf50;font-size:0.8125rem;">●</span>
-            <span style="color:#888;font-size:0.8125rem;">Connected</span>
-            <button id="disconnect-otp-btn" style="margin-left:auto;padding:0.25rem 0.625rem;background:#3a1a1a;color:#f44336;border:1px solid #5a2a2a;border-radius:6px;font-size:0.6875rem;cursor:pointer;">Disconnect</button>
+            <span style="color:var(--color-success);font-size:0.8125rem;">●</span>
+            <span style="color:var(--color-text-sub);font-size:0.8125rem;">Connected</span>
+            <button id="disconnect-otp-btn" style="margin-left:auto;padding:0.25rem 0.625rem;background:var(--color-border);color:var(--color-error);border:1px solid var(--color-border);border-radius:6px;font-size:0.6875rem;cursor:pointer;">Disconnect</button>
           </div>
         `
       }
       const btn = this.overlay.querySelector('#disconnect-otp-btn')
       if (btn) btn.addEventListener('click', () => this.disconnect())
     } else if (boothSocket) {
-      this.connectionStatus.innerHTML = '<span style="color:#f44336;">●</span> Disconnected'
+      this.connectionStatus.innerHTML = '<span style="color:var(--color-error);">●</span> Disconnected'
     } else {
-      this.connectionStatus.innerHTML = '<span style="color:#666;">○</span> Not connected'
+      this.connectionStatus.innerHTML = '<span style="color:var(--color-text-muted);">○</span> Not connected'
     }
   }
 
@@ -2093,10 +2093,10 @@ export class Settings {
     if (this.visible) {
       if (mode === 'exposure') {
         this.overlay.style.cssText = `
-          position: absolute; right: 20px; bottom: 20px; background: #0f0f0f;
+          position: absolute; right: 20px; bottom: 20px; background: var(--color-bg);
           flex-direction: column; border-radius: 12px;
           z-index: 30; pointer-events: all; width: 420px;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #333;
+          box-shadow: var(--shadow-lg); border: 1px solid var(--color-border);
         `
         this.panel.style.cssText = `
           padding: 1.5rem;
@@ -2111,12 +2111,12 @@ export class Settings {
         this.cardLogsRow.style.display = 'block'
       } else {
         this.overlay.style.cssText = `
-          position: absolute; inset: 0; background: #0f0f0f;
+          position: absolute; inset: 0; background: var(--color-bg);
           flex-direction: column;
           z-index: 30; pointer-events: all;
         `
         this.panel.style.cssText = `
-          background: #0f0f0f; padding: 0;
+          background: var(--color-bg); padding: 0;
           width: 100%; box-sizing: border-box;
           flex: 1; display: flex; flex-direction: column; min-height: 0;
         `
@@ -2151,10 +2151,10 @@ export class Settings {
         this.dslrModel = result?.model || ''
         this.refreshLvToggle()
         if (result?.connected) {
-          this.dslrStatusEl.style.color = '#4caf50'
+          this.dslrStatusEl.style.color = 'var(--color-success)'
           this.dslrStatusEl.textContent = `● ${result.model || 'Camera'} connected`
         } else {
-          this.dslrStatusEl.style.color = '#555'
+          this.dslrStatusEl.style.color = 'var(--color-text-muted)'
           this.dslrStatusEl.textContent = '○ No DSLR detected'
         }
       }).catch(() => {})
@@ -2169,7 +2169,7 @@ export class Settings {
       this.logModal.style.cssText = `
         position: fixed; inset: 0; z-index: 200;
         display: none; align-items: center; justify-content: center;
-        background: rgba(0,0,0,0.85); backdrop-filter: blur(6px);
+        background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);
       `
       this.logModal.addEventListener('click', (e) => {
         if (e.target === this.logModal) this.logModal!.style.display = 'none'
@@ -2182,28 +2182,28 @@ export class Settings {
     const logFilePath = result?.logFilePath || ''
 
     this.logModal.innerHTML = `
-      <div style="background:#141414; border:1px solid #333; border-radius:12px; width:92%; max-width:900px; height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.8);">
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:0.875rem 1.25rem; border-bottom:1px solid #282828; background:#1a1a1a;">
+      <div style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px; width:92%; max-width:900px; height:85vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--shadow-lg);">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:0.875rem 1.25rem; border-bottom:1px solid var(--color-border); background:var(--color-surface);">
           <div>
             <div style="display:flex; align-items:center; gap:0.5rem;">
-              <span style="font-size:1rem; font-weight:700; color:#fff;">Application Logs</span>
-              <span id="log-badge" style="font-size:0.75rem; background:#333; color:#aaa; padding:0.15rem 0.5rem; border-radius:20px;">${lines.length} lines</span>
+              <span style="font-size:1rem; font-weight:700; color:var(--color-accent);">Application Logs</span>
+              <span id="log-badge" style="font-size:0.75rem; background:var(--color-border); color:var(--color-text-sub); padding:0.15rem 0.5rem; border-radius:20px;">${lines.length} lines</span>
             </div>
-            ${logFilePath ? `<div style="font-size:0.6875rem; color:#666; margin-top:0.2rem; font-family:monospace; word-break:break-all;">${logFilePath}</div>` : ''}
+            ${logFilePath ? `<div style="font-size:0.6875rem; color:var(--color-text-muted); margin-top:0.2rem; font-family:monospace; word-break:break-all;">${logFilePath}</div>` : ''}
           </div>
           <div style="display:flex; gap:0.5rem; align-items:center;">
-            <button id="log-copy-btn" style="padding:0.4rem 0.8rem; background:#222; border:1px solid #444; color:#ccc; border-radius:6px; font-size:0.8125rem; cursor:pointer;">Copy</button>
-            <button id="log-folder-btn" style="padding:0.4rem 0.8rem; background:#222; border:1px solid #444; color:#ccc; border-radius:6px; font-size:0.8125rem; cursor:pointer;">Open Folder</button>
-            <button id="log-clear-btn" style="padding:0.4rem 0.8rem; background:#222; border:1px solid #444; color:#ccc; border-radius:6px; font-size:0.8125rem; cursor:pointer;">Clear</button>
-            <button id="log-refresh-btn" style="padding:0.4rem 0.8rem; background:#fff; border:none; color:#000; border-radius:6px; font-size:0.8125rem; font-weight:600; cursor:pointer;">Refresh</button>
-            <button id="close-logs-btn" style="background:none; border:none; color:#888; cursor:pointer; font-size:1.25rem; padding:0 0.5rem;">✕</button>
+            <button id="log-copy-btn" style="padding:0.4rem 0.8rem; background:var(--color-surface-alt); border:1px solid var(--color-text-muted); color:var(--color-text-sub); border-radius:6px; font-size:0.8125rem; cursor:pointer;">Copy</button>
+            <button id="log-folder-btn" style="padding:0.4rem 0.8rem; background:var(--color-surface-alt); border:1px solid var(--color-text-muted); color:var(--color-text-sub); border-radius:6px; font-size:0.8125rem; cursor:pointer;">Open Folder</button>
+            <button id="log-clear-btn" style="padding:0.4rem 0.8rem; background:var(--color-surface-alt); border:1px solid var(--color-text-muted); color:var(--color-text-sub); border-radius:6px; font-size:0.8125rem; cursor:pointer;">Clear</button>
+            <button id="log-refresh-btn" style="padding:0.4rem 0.8rem; background:var(--color-accent); border:none; color:var(--color-accent-fg); border-radius:6px; font-size:0.8125rem; font-weight:600; cursor:pointer;">Refresh</button>
+            <button id="close-logs-btn" style="background:none; border:none; color:var(--color-text-sub); cursor:pointer; font-size:1.25rem; padding:0 0.5rem;">✕</button>
           </div>
         </div>
-        <div style="padding:0.6rem 1.25rem; border-bottom:1px solid #222; background:#161616; display:flex; gap:0.75rem; align-items:center;">
-          <input id="log-filter-input" type="text" placeholder="Filter logs (e.g. DSLR, ERR, sony, upload)..." style="flex:1; padding:0.4rem 0.75rem; background:#0c0c0c; border:1px solid #333; border-radius:6px; color:#fff; font-size:0.8125rem; outline:none;" />
-          <span id="log-matched-text" style="font-size:0.75rem; color:#666;"></span>
+        <div style="padding:0.6rem 1.25rem; border-bottom:1px solid var(--color-surface-alt); background:var(--color-surface); display:flex; gap:0.75rem; align-items:center;">
+          <input id="log-filter-input" type="text" placeholder="Filter logs (e.g. DSLR, ERR, sony, upload)..." style="flex:1; padding:0.4rem 0.75rem; background:var(--color-bg); border:1px solid var(--color-border); border-radius:6px; color:var(--color-accent); font-size:0.8125rem; outline:none;" />
+          <span id="log-matched-text" style="font-size:0.75rem; color:var(--color-text-muted);"></span>
         </div>
-        <pre id="log-pre" style="flex:1; overflow:auto; padding:1rem 1.25rem; margin:0; font-size:0.75rem; line-height:1.55; color:#ccc; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,monospace; background:#0d0d0d; white-space:pre-wrap; word-break:break-word;"></pre>
+        <pre id="log-pre" style="flex:1; overflow:auto; padding:1rem 1.25rem; margin:0; font-size:0.75rem; line-height:1.55; color:var(--color-text-sub); font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,monospace; background:var(--color-bg); white-space:pre-wrap; word-break:break-word;"></pre>
       </div>
     `
 
@@ -2272,14 +2272,14 @@ export class Settings {
 
   private async showDiagnosticsModal() {
     const overlay = document.createElement('div')
-    overlay.style.cssText = 'position: fixed; inset: 0; background: #0f0f0f; z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
+    overlay.style.cssText = 'position: fixed; inset: 0; background: var(--color-bg); z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
 
     const headerRow = document.createElement('div')
     headerRow.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;'
 
     const closeBtn = document.createElement('button')
     closeBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`
-    closeBtn.style.cssText = 'background: none; border: none; color: #888; cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
+    closeBtn.style.cssText = 'background: none; border: none; color: var(--color-text-sub); cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
     closeBtn.addEventListener('click', () => overlay.remove())
     headerRow.appendChild(closeBtn)
 
@@ -2298,7 +2298,7 @@ export class Settings {
     
     const thead = document.createElement('thead')
     thead.innerHTML = `
-      <tr style="color: #888; border-bottom: 1px solid #333;">
+      <tr style="color: var(--color-text-sub); border-bottom: 1px solid var(--color-border);">
         <th style="padding: 0.75rem;">Session ID</th>
         <th style="padding: 0.75rem;">Status</th>
         <th style="padding: 0.75rem;">Created</th>
@@ -2324,12 +2324,12 @@ export class Settings {
         history.forEach((job, index) => {
           const tr = document.createElement('tr')
           const bg = index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.02)'
-          tr.style.cssText = `border-bottom: 1px solid #222; color: #ccc; background: ${bg};`
+          tr.style.cssText = `border-bottom: 1px solid var(--color-surface-alt); color: var(--color-text-sub); background: ${bg};`
           
-          let statusColor = '#888'
-          if (job.status === 'completed') statusColor = '#4CAF50'
-          else if (job.status === 'failed') statusColor = '#f44336'
-          else if (job.status === 'uploading') statusColor = '#2196F3'
+          let statusColor = 'var(--color-text-sub)'
+          if (job.status === 'completed') statusColor = 'var(--color-success)'
+          else if (job.status === 'failed') statusColor = 'var(--color-error)'
+          else if (job.status === 'uploading') statusColor = 'var(--color-info)'
 
           const formatTime = (ts: number | null) => ts ? formatDateTime(ts) : '--'
           
@@ -2343,10 +2343,10 @@ export class Settings {
               : `${progData.percent}% · ${progData.speed} · ETA ${progData.eta}s`
 
             progressHtml = `
-              <div style="width: 100%; min-width: 120px; background: #333; height: 6px; border-radius: 3px; overflow: hidden; margin-bottom: 0.25rem;">
-                <div style="width: ${percentStr}; height: 100%; background: ${isDone ? '#4CAF50' : '#2196F3'}; transition: width 0.2s linear;"></div>
+              <div style="width: 100%; min-width: 120px; background: var(--color-border); height: 6px; border-radius: 3px; overflow: hidden; margin-bottom: 0.25rem;">
+                <div style="width: ${percentStr}; height: 100%; background: ${isDone ? 'var(--color-success)' : 'var(--color-info)'}; transition: width 0.2s linear;"></div>
               </div>
-              <div style="font-size: 0.65rem; color: #888;">${infoStr}</div>
+              <div style="font-size: 0.65rem; color: var(--color-text-sub);">${infoStr}</div>
             `
           }
 
@@ -2366,7 +2366,7 @@ export class Settings {
           if (job.status === 'failed') {
             const retryBtn = document.createElement('button')
             retryBtn.textContent = 'Retry'
-            retryBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: #333; color: #fff; border-radius: 4px; cursor: pointer;'
+            retryBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: var(--color-border); color: var(--color-accent); border-radius: 4px; cursor: pointer;'
             retryBtn.addEventListener('click', async () => {
               await window.snapsync?.retryUploadJob(job.id)
               refreshDiagList()
@@ -2375,7 +2375,7 @@ export class Settings {
           } else if (job.status === 'uploading' || job.status === 'pending') {
             const stopBtn = document.createElement('button')
             stopBtn.textContent = 'Stop'
-            stopBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: #4a1c1c; color: #f44336; border-radius: 4px; cursor: pointer;'
+            stopBtn.style.cssText = 'padding: 0.25rem 0.5rem; border: none; background: var(--color-surface-alt); color: var(--color-error); border-radius: 4px; cursor: pointer;'
             stopBtn.addEventListener('click', async () => {
               await window.snapsync?.cancelUploadJob(job.id)
               refreshDiagList()
@@ -2400,14 +2400,14 @@ export class Settings {
   }
   private async promptForDevOptions() {
     const overlay = document.createElement('div')
-    overlay.style.cssText = 'position: fixed; inset: 0; background: #0f0f0f; z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
+    overlay.style.cssText = 'position: fixed; inset: 0; background: var(--color-bg); z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
 
     const headerRow = document.createElement('div')
     headerRow.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;'
 
     const closeBtn = document.createElement('button')
     closeBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`
-    closeBtn.style.cssText = 'background: none; border: none; color: #888; cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
+    closeBtn.style.cssText = 'background: none; border: none; color: var(--color-text-sub); cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
     closeBtn.addEventListener('click', () => overlay.remove())
     headerRow.appendChild(closeBtn)
 
@@ -2427,24 +2427,24 @@ export class Settings {
     const input = document.createElement('input')
     input.type = 'password'
     input.placeholder = 'Enter Password'
-    input.style.cssText = 'padding: 0.75rem; background: transparent; border: 1px solid #333; color: #fff; border-radius: 8px; width: 100%; box-sizing: border-box; outline: none;'
-    input.addEventListener('focus', () => { input.style.borderColor = '#666' })
-    input.addEventListener('blur', () => { input.style.borderColor = '#333' })
+    input.style.cssText = 'padding: 0.75rem; background: transparent; border: 1px solid var(--color-border); color: var(--color-accent); border-radius: 8px; width: 100%; box-sizing: border-box; outline: none;'
+    input.addEventListener('focus', () => { input.style.borderColor = 'var(--color-text-muted)' })
+    input.addEventListener('blur', () => { input.style.borderColor = 'var(--color-border)' })
     
     const err = document.createElement('div')
-    err.style.cssText = 'color: #f44336; font-size: 0.8125rem; min-height: 1.2rem;'
+    err.style.cssText = 'color: var(--color-error); font-size: 0.8125rem; min-height: 1.2rem;'
 
     const row = document.createElement('div')
     row.style.cssText = 'display: flex; justify-content: flex-end; gap: 0.5rem;'
     
     const cancelBtn = document.createElement('button')
     cancelBtn.textContent = 'Cancel'
-    cancelBtn.style.cssText = 'padding: 0.5rem 1rem; background: transparent; color: #888; border: none; cursor: pointer; border-radius: 6px;'
+    cancelBtn.style.cssText = 'padding: 0.5rem 1rem; background: transparent; color: var(--color-text-sub); border: none; cursor: pointer; border-radius: 6px;'
     cancelBtn.addEventListener('click', () => overlay.remove())
     
     const submitBtn = document.createElement('button')
     submitBtn.textContent = 'Submit'
-    submitBtn.style.cssText = 'padding: 0.5rem 1rem; background: #fff; color: #000; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;'
+    submitBtn.style.cssText = 'padding: 0.5rem 1rem; background: var(--color-accent); color: var(--color-accent-fg); border: none; border-radius: 8px; font-weight: 600; cursor: pointer;'
     
     const checkPassword = async () => {
       const pw = input.value
@@ -2483,14 +2483,14 @@ export class Settings {
 
   private showDevOptionsModal() {
     const overlay = document.createElement('div')
-    overlay.style.cssText = 'position: fixed; inset: 0; background: #0f0f0f; z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
+    overlay.style.cssText = 'position: fixed; inset: 0; background: var(--color-bg); z-index: 100; display: flex; flex-direction: column; pointer-events: all; padding: 2rem; box-sizing: border-box;'
 
     const headerRow = document.createElement('div')
     headerRow.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;'
 
     const closeBtn = document.createElement('button')
     closeBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`
-    closeBtn.style.cssText = 'background: none; border: none; color: #888; cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
+    closeBtn.style.cssText = 'background: none; border: none; color: var(--color-text-sub); cursor: pointer; padding: 0.25rem; display: flex; align-items: center; border-radius: 6px;'
     closeBtn.addEventListener('click', () => overlay.remove())
     headerRow.appendChild(closeBtn)
 
@@ -2503,7 +2503,7 @@ export class Settings {
     saveBtn.textContent = 'Apply Settings'
     saveBtn.style.cssText = `
       padding: 0.5rem 1.25rem;
-      background: #fff; color: #000; border: none; border-radius: 8px;
+      background: var(--color-accent); color: var(--color-accent-fg); border: none; border-radius: 8px;
       font-size: 0.875rem; font-weight: 600; cursor: pointer;
     `
     headerRow.appendChild(saveBtn)
@@ -2518,21 +2518,21 @@ export class Settings {
 
     // Helper to style inputs
     const applyInputStyle = (el: HTMLInputElement) => {
-      el.style.cssText = 'padding: 0.75rem; background: transparent; border: 1px solid #333; color: #fff; border-radius: 8px; width: 100%; box-sizing: border-box; outline: none; margin-top: 0.5rem;'
-      el.addEventListener('focus', () => { el.style.borderColor = '#666' })
-      el.addEventListener('blur', () => { el.style.borderColor = '#333' })
+      el.style.cssText = 'padding: 0.75rem; background: transparent; border: 1px solid var(--color-border); color: var(--color-accent); border-radius: 8px; width: 100%; box-sizing: border-box; outline: none; margin-top: 0.5rem;'
+      el.addEventListener('focus', () => { el.style.borderColor = 'var(--color-text-muted)' })
+      el.addEventListener('blur', () => { el.style.borderColor = 'var(--color-border)' })
       el.addEventListener('keydown', (e) => e.stopPropagation())
     }
 
     // Logs
     const logsRow = document.createElement('div')
-    logsRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; border: 1px solid #2a2a2a; border-radius: 8px; padding: 1rem;'
+    logsRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--color-border); border-radius: 8px; padding: 1rem;'
     const logsLabel = document.createElement('label')
     logsLabel.textContent = 'Application Logs'
-    logsLabel.style.color = '#ccc'
+    logsLabel.style.color = 'var(--color-text-sub)'
     const logsBtn = document.createElement('button')
     logsBtn.textContent = 'View Logs'
-    logsBtn.style.cssText = 'padding: 0.5rem 1rem; background: transparent; color: #888; border: 1px solid #333; border-radius: 6px; cursor: pointer;'
+    logsBtn.style.cssText = 'padding: 0.5rem 1rem; background: transparent; color: var(--color-text-sub); border: 1px solid var(--color-border); border-radius: 6px; cursor: pointer;'
     logsBtn.addEventListener('click', () => {
       overlay.remove()
       this.showLogs()
@@ -2546,7 +2546,7 @@ export class Settings {
     masterRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between;'
     const masterLabel = document.createElement('label')
     masterLabel.textContent = 'Enable Network Simulations'
-    masterLabel.style.color = '#ccc'
+    masterLabel.style.color = 'var(--color-text-sub)'
     const masterToggle = document.createElement('input')
     masterToggle.type = 'checkbox'
     masterToggle.checked = !!this.settings.devSimulationEnabled
@@ -2559,7 +2559,7 @@ export class Settings {
     offlineRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between;'
     const offlineLabel = document.createElement('label')
     offlineLabel.textContent = 'Simulate Complete Offline'
-    offlineLabel.style.color = '#ccc'
+    offlineLabel.style.color = 'var(--color-text-sub)'
     const offlineToggle = document.createElement('input')
     offlineToggle.type = 'checkbox'
     offlineToggle.checked = !!this.settings.devSimulateOffline
@@ -2571,7 +2571,7 @@ export class Settings {
     const latencyRow = document.createElement('div')
     const latencyLabel = document.createElement('label')
     latencyLabel.textContent = 'Latency (ms, 0 = disabled)'
-    latencyLabel.style.color = '#ccc'
+    latencyLabel.style.color = 'var(--color-text-sub)'
     const latencyInput = document.createElement('input')
     latencyInput.type = 'number'
     latencyInput.value = String(this.settings.devLatencyMs || 0)
@@ -2584,7 +2584,7 @@ export class Settings {
     const throttleRow = document.createElement('div')
     const throttleLabel = document.createElement('label')
     throttleLabel.textContent = 'Upload Throttle (KB/s, 0 = disabled)'
-    throttleLabel.style.color = '#ccc'
+    throttleLabel.style.color = 'var(--color-text-sub)'
     const throttleInput = document.createElement('input')
     throttleInput.type = 'number'
     throttleInput.value = String(this.settings.devUploadThrottleKbps || 0)
@@ -2597,7 +2597,7 @@ export class Settings {
     const lossRow = document.createElement('div')
     const lossLabel = document.createElement('label')
     lossLabel.textContent = 'Packet Loss Rate (%)'
-    lossLabel.style.color = '#ccc'
+    lossLabel.style.color = 'var(--color-text-sub)'
     const lossInput = document.createElement('input')
     lossInput.type = 'number'
     lossInput.min = '0'
@@ -2612,7 +2612,7 @@ export class Settings {
     const errRow = document.createElement('div')
     const errLabel = document.createElement('label')
     errLabel.textContent = 'Server Error Rate (5xx) (%)'
-    errLabel.style.color = '#ccc'
+    errLabel.style.color = 'var(--color-text-sub)'
     const errInput = document.createElement('input')
     errInput.type = 'number'
     errInput.min = '0'
@@ -2627,7 +2627,7 @@ export class Settings {
     const timeoutRow = document.createElement('div')
     const timeoutLabel = document.createElement('label')
     timeoutLabel.textContent = 'Timeout Rate (%)'
-    timeoutLabel.style.color = '#ccc'
+    timeoutLabel.style.color = 'var(--color-text-sub)'
     const timeoutInput = document.createElement('input')
     timeoutInput.type = 'number'
     timeoutInput.min = '0'

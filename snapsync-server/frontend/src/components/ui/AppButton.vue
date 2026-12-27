@@ -1,6 +1,6 @@
 <template>
   <button
-    :class="['app-btn', `app-btn--${variant}`, `app-btn--${size}`]"
+    :class="['app-btn', `app-btn--${variant}`, `app-btn--${size}`, { 'app-btn--block': block }]"
     :disabled="disabled"
     v-bind="$attrs"
   >
@@ -13,10 +13,12 @@ withDefaults(defineProps<{
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'icon'
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
+  block?: boolean
 }>(), {
   variant: 'secondary',
   size: 'md',
-  disabled: false
+  disabled: false,
+  block: false
 })
 </script>
 
@@ -30,6 +32,7 @@ withDefaults(defineProps<{
 .app-btn--sm { padding: var(--space-1) var(--space-3); font-size: var(--text-xs); }
 .app-btn--md { padding: var(--space-2) var(--space-4); font-size: var(--text-sm); }
 .app-btn--lg { padding: var(--space-3) var(--space-6); font-size: var(--text-base); }
+.app-btn--block { width: 100%; }
 .app-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .app-btn:hover:not(:disabled) { opacity: 0.85; }
 </style>

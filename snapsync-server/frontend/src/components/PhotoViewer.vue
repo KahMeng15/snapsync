@@ -257,7 +257,7 @@ function formatTime(ts: string) {
 }
 
 .btn-action:hover {
-  background: #3a3a3a;
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
@@ -268,7 +268,7 @@ function formatTime(ts: string) {
 
 .btn-danger:hover {
   background: var(--color-border);
-  color: #ff6659;
+  color: var(--color-error);
 }
 
 .qr-section {

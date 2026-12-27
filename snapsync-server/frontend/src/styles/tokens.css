@@ -43,6 +43,21 @@
   /* --- Transitions --- */
   --transition-fast: 100ms ease; --transition-base: 150ms ease; --transition-slow: 300ms ease;
 
+  /* --- Extended semantic --- */
+  --color-purple:      #c084fc;
+  --color-cyan:        #22d3ee;
+  --color-orange:      #fb923c;
+  --color-yellow:      #facc15;
+  --color-surface-hover: rgba(255, 255, 255, 0.05);
+
+  /* --- Chart palette --- */
+  --chart-1: #4ade80;
+  --chart-2: #c084fc;
+  --chart-3: #22d3ee;
+  --chart-4: #fb923c;
+  --chart-5: #facc15;
+  --chart-6: #60a5fa;
+
   /* --- Z-index Scale --- */
   --z-overlay: 10; --z-modal: 100; --z-lightbox: 1000;
 }

@@ -157,7 +157,7 @@ export class BoothApp {
       
       const p = document.createElement('p')
       p.textContent = 'Tap anywhere to continue'
-      p.style.cssText = 'font-size: 1.5rem; margin-top: 2rem; color: #aaa;'
+      p.style.cssText = 'font-size: 1.5rem; margin-top: 2rem; color: var(--color-text-sub);'
       this.inactivityOverlay.appendChild(p)
       
       this.inactivityOverlay.addEventListener('click', (e) => {
@@ -242,7 +242,7 @@ export class BoothApp {
 
     Object.assign(this.container.style, {
       width: '100%', height: '100vh', display: 'flex', flexDirection: 'column',
-      background: '#000', color: '#fff', position: 'relative', overflow: 'hidden',
+      background: 'var(--color-accent-fg)', color: 'var(--color-accent)', position: 'relative', overflow: 'hidden',
     })
 
     // ------------------------------------------------------------------
@@ -266,7 +266,7 @@ export class BoothApp {
     this.postCaptureEl = document.createElement('img')
     Object.assign(this.postCaptureEl.style, {
       position: 'absolute', inset: '0', width: '100%', height: '100%',
-      objectFit: 'contain', background: '#000', display: 'none',
+      objectFit: 'contain', background: 'var(--color-accent-fg)', display: 'none',
     })
 
     // ------------------------------------------------------------------
@@ -275,7 +275,7 @@ export class BoothApp {
     this.previewBox = document.createElement('div')
     Object.assign(this.previewBox.style, {
       maxWidth: '100%', maxHeight: '100%', width: '100%', height: '100%',
-      position: 'relative', overflow: 'hidden', background: '#222',
+      position: 'relative', overflow: 'hidden', background: 'var(--color-surface-alt)',
     })
     this.previewBox.appendChild(this.webcamPreview)
     this.previewBox.appendChild(this.postCaptureEl)
@@ -283,7 +283,7 @@ export class BoothApp {
     this.previewWindow = document.createElement('div')
     Object.assign(this.previewWindow.style, {
       flex: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      minHeight: '0', width: '100%', background: '#000', paddingTop: '2rem',
+      minHeight: '0', width: '100%', background: 'var(--color-accent-fg)', paddingTop: '2rem',
     })
     this.previewWindow.appendChild(this.previewBox)
     this.previewWindow.addEventListener('click', (e) => {
@@ -318,7 +318,7 @@ export class BoothApp {
     this.captureBtn.textContent = 'Start'
     Object.assign(this.captureBtn.style, {
       padding: '1rem 3rem', fontSize: '1.5rem', fontWeight: '700',
-      background: '#fff', color: '#000', border: 'none', borderRadius: '100px',
+      background: 'var(--color-accent)', color: 'var(--color-accent-fg)', border: 'none', borderRadius: '100px',
       cursor: 'pointer', pointerEvents: 'all',
     })
     this.captureBtn.addEventListener('click', () => {
@@ -387,7 +387,7 @@ export class BoothApp {
     this.startBtn.textContent = 'Start'
     Object.assign(this.startBtn.style, {
       padding: '1.25rem 4rem', fontSize: '1.5rem', fontWeight: '700',
-      background: '#fff', color: '#000', border: 'none', borderRadius: '100px',
+      background: 'var(--color-accent)', color: 'var(--color-accent-fg)', border: 'none', borderRadius: '100px',
       cursor: 'pointer', marginTop: '1rem',
     })
     this.startBtn.addEventListener('click', () => {
@@ -404,18 +404,18 @@ export class BoothApp {
     pastSessionsBtn.textContent = 'Past Sessions'
     Object.assign(pastSessionsBtn.style, {
       padding: '0.5rem 1.25rem',
-      background: 'transparent', color: '#888', border: '1px solid #333',
+      background: 'transparent', color: 'var(--color-text-sub)', border: '1px solid var(--color-border)',
       borderRadius: '8px', cursor: 'pointer',
       fontSize: '0.8125rem', fontWeight: '500',
       transition: 'color 150ms, border-color 150ms',
     })
     pastSessionsBtn.addEventListener('mouseenter', () => {
-      pastSessionsBtn.style.color = '#ccc'
-      pastSessionsBtn.style.borderColor = '#555'
+      pastSessionsBtn.style.color = 'var(--color-text-sub)'
+      pastSessionsBtn.style.borderColor = 'var(--color-text-muted)'
     })
     pastSessionsBtn.addEventListener('mouseleave', () => {
-      pastSessionsBtn.style.color = '#888'
-      pastSessionsBtn.style.borderColor = '#333'
+      pastSessionsBtn.style.color = 'var(--color-text-sub)'
+      pastSessionsBtn.style.borderColor = 'var(--color-border)'
     })
     pastSessionsBtn.addEventListener('click', () => this.gallery.show())
     this.landingEl.appendChild(pastSessionsBtn)
@@ -425,12 +425,12 @@ export class BoothApp {
     settingsLink.textContent = 'Settings'
     Object.assign(settingsLink.style, {
       background: 'none', border: 'none', cursor: 'pointer',
-      fontSize: '0.8125rem', color: '#444',
+      fontSize: '0.8125rem', color: 'var(--color-text-muted)',
       padding: '0.25rem 0.5rem', textDecoration: 'none',
       transition: 'color 150ms',
     })
-    settingsLink.addEventListener('mouseenter', () => { settingsLink.style.color = '#888' })
-    settingsLink.addEventListener('mouseleave', () => { settingsLink.style.color = '#444' })
+    settingsLink.addEventListener('mouseenter', () => { settingsLink.style.color = 'var(--color-text-sub)' })
+    settingsLink.addEventListener('mouseleave', () => { settingsLink.style.color = 'var(--color-text-muted)' })
     settingsLink.addEventListener('click', () => this.openSettings('full'))
     this.landingEl.appendChild(settingsLink)
 
@@ -453,17 +453,17 @@ export class BoothApp {
     })
     const confirmBox = document.createElement('div')
     Object.assign(confirmBox.style, {
-      background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '12px',
+      background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '12px',
       padding: '1.5rem', maxWidth: '360px', width: '90%', textAlign: 'center',
     })
     confirmBox.innerHTML = `
-      <p style="font-size:0.9375rem;color:#ccc;margin:0 0 1.25rem;line-height:1.4;">
+      <p style="font-size:0.9375rem;color:var(--color-text-sub);margin:0 0 1.25rem;line-height:1.4;">
         Booth is not linked to an event.<br>Continue in test mode?<br>
-        <span style="font-size:0.8125rem;color:#666;">Photos won't be uploaded until linked to an event.</span>
+        <span style="font-size:0.8125rem;color:var(--color-text-muted);">Photos won't be uploaded until linked to an event.</span>
       </p>
       <div style="display:flex;gap:0.5rem;justify-content:center;">
-        <button id="offline-confirm-btn" style="padding:0.5rem 1.25rem;background:#4caf50;color:#fff;border:none;border-radius:6px;font-size:0.8125rem;font-weight:600;cursor:pointer;">Continue Offline</button>
-        <button id="offline-cancel-btn" style="padding:0.5rem 1.25rem;background:transparent;color:#888;border:1px solid #333;border-radius:6px;font-size:0.8125rem;cursor:pointer;">Cancel</button>
+        <button id="offline-confirm-btn" style="padding:0.5rem 1.25rem;background:var(--color-success);color:var(--color-accent);border:none;border-radius:6px;font-size:0.8125rem;font-weight:600;cursor:pointer;">Continue Offline</button>
+        <button id="offline-cancel-btn" style="padding:0.5rem 1.25rem;background:transparent;color:var(--color-text-sub);border:1px solid var(--color-border);border-radius:6px;font-size:0.8125rem;cursor:pointer;">Cancel</button>
       </div>
     `
     this.confirmModal.appendChild(confirmBox)
@@ -573,13 +573,13 @@ export class BoothApp {
 
     const box = document.createElement('div')
     Object.assign(box.style, {
-      background: '#1a1a1a', border: '1px solid #3a1a1a', borderRadius: '16px',
+      background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '16px',
       padding: '2rem', maxWidth: '400px', width: '90%', textAlign: 'center',
     })
 
     box.innerHTML = `
       <div style="margin-bottom:1rem;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f44336" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-error)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="2" y1="2" x2="22" y2="22"/>
           <path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16"/>
           <path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"/>
@@ -587,13 +587,13 @@ export class BoothApp {
         </svg>
       </div>
       <h2 style="font-size:1.25rem;font-weight:700;margin:0 0 0.5rem;">Camera Disconnected</h2>
-      <p id="dslr-error-msg" style="font-size:0.875rem;color:#888;margin:0 0 1.5rem;line-height:1.5;">
+      <p id="dslr-error-msg" style="font-size:0.875rem;color:var(--color-text-sub);margin:0 0 1.5rem;line-height:1.5;">
         The camera was unplugged. Please reconnect it via USB and press Retry.
       </p>
       <div style="display:flex;gap:0.75rem;justify-content:center;">
-        <button id="dslr-retry-btn" style="padding:0.75rem 2rem;background:#fff;color:#000;border:none;border-radius:100px;font-size:1rem;font-weight:700;cursor:pointer;">Retry</button>
-        <button id="dslr-logs-btn" style="padding:0.75rem 1.5rem;background:transparent;color:#aaa;border:1px solid #444;border-radius:100px;font-size:1rem;cursor:pointer;">Logs</button>
-        <button id="dslr-go-home-btn" style="padding:0.75rem 2rem;background:transparent;color:#888;border:1px solid #333;border-radius:100px;font-size:1rem;cursor:pointer;">Exit</button>
+        <button id="dslr-retry-btn" style="padding:0.75rem 2rem;background:var(--color-accent);color:var(--color-accent-fg);border:none;border-radius:100px;font-size:1rem;font-weight:700;cursor:pointer;">Retry</button>
+        <button id="dslr-logs-btn" style="padding:0.75rem 1.5rem;background:transparent;color:var(--color-text-sub);border:1px solid var(--color-text-muted);border-radius:100px;font-size:1rem;cursor:pointer;">Logs</button>
+        <button id="dslr-go-home-btn" style="padding:0.75rem 2rem;background:transparent;color:var(--color-text-sub);border:1px solid var(--color-border);border-radius:100px;font-size:1rem;cursor:pointer;">Exit</button>
       </div>
     `
 
@@ -619,25 +619,25 @@ export class BoothApp {
 
     const box = document.createElement('div')
     Object.assign(box.style, {
-      background: '#1a1a1a', border: '1px solid #3a1a1a', borderRadius: '16px',
+      background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '16px',
       padding: '2rem', maxWidth: '400px', width: '90%', textAlign: 'center',
     })
 
     box.innerHTML = `
       <div style="margin-bottom:1rem;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f44336" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-error)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="12"></line>
           <line x1="12" y1="16" x2="12.01" y2="16"></line>
         </svg>
       </div>
       <h2 style="font-size:1.25rem;font-weight:700;margin:0 0 0.5rem;">Capture Failed</h2>
-      <p id="capture-error-msg" style="font-size:0.875rem;color:#888;margin:0 0 1.5rem;line-height:1.5;word-break:break-word;">
+      <p id="capture-error-msg" style="font-size:0.875rem;color:var(--color-text-sub);margin:0 0 1.5rem;line-height:1.5;word-break:break-word;">
         Unknown error occurred.
       </p>
       <div style="display:flex;gap:0.75rem;justify-content:center;">
-        <button id="capture-error-ok-btn" style="padding:0.75rem 2rem;background:#fff;color:#000;border:none;border-radius:100px;font-size:1rem;font-weight:700;cursor:pointer;">OK</button>
-        <button id="capture-error-logs-btn" style="padding:0.75rem 1.5rem;background:transparent;color:#aaa;border:1px solid #444;border-radius:100px;font-size:1rem;cursor:pointer;">View Logs</button>
+        <button id="capture-error-ok-btn" style="padding:0.75rem 2rem;background:var(--color-accent);color:var(--color-accent-fg);border:none;border-radius:100px;font-size:1rem;font-weight:700;cursor:pointer;">OK</button>
+        <button id="capture-error-logs-btn" style="padding:0.75rem 1.5rem;background:transparent;color:var(--color-text-sub);border:1px solid var(--color-text-muted);border-radius:100px;font-size:1rem;cursor:pointer;">View Logs</button>
       </div>
     `
 
@@ -691,7 +691,7 @@ export class BoothApp {
 
     this.captureProgressText = document.createElement('div')
     Object.assign(this.captureProgressText.style, {
-      fontSize: '0.875rem', fontWeight: '600', color: '#fff',
+      fontSize: '0.875rem', fontWeight: '600', color: 'var(--color-accent)',
     })
     this.captureProgress.appendChild(this.captureProgressText)
 
@@ -707,7 +707,7 @@ export class BoothApp {
       const bar = document.createElement('div')
       Object.assign(bar.style, {
         width: '2rem', height: '4px', borderRadius: '2px',
-        background: i < completed ? '#fff' : 'rgba(255,255,255,0.2)',
+        background: i < completed ? 'var(--color-accent)' : 'rgba(255,255,255,0.2)',
         transition: 'background 200ms',
       })
       this.captureProgressBars.appendChild(bar)
@@ -719,7 +719,7 @@ export class BoothApp {
     const bars = this.captureProgressBars.children
     for (let i = 0; i < bars.length; i++) {
       const bar = bars[i] as HTMLDivElement
-      bar.style.background = i < completed ? '#fff' : 'rgba(255,255,255,0.2)'
+      bar.style.background = i < completed ? 'var(--color-accent)' : 'rgba(255,255,255,0.2)'
     }
   }
 
@@ -824,8 +824,8 @@ export class BoothApp {
       
       const box = document.createElement('div')
       Object.assign(box.style, {
-        background: '#1a1a1a', padding: '2rem', borderRadius: '12px',
-        border: '1px solid #333', textAlign: 'center', width: '300px'
+        background: 'var(--color-surface)', padding: '2rem', borderRadius: '12px',
+        border: '1px solid var(--color-border)', textAlign: 'center', width: '300px'
       })
       
       const title = document.createElement('h3')
@@ -835,10 +835,10 @@ export class BoothApp {
       const input = document.createElement('input')
       input.type = 'password'
       input.placeholder = 'Enter Passcode'
-      input.style.cssText = 'width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 6px; border: 1px solid #333; background: #0f0f0f; color: #fff; font-size: 1rem; margin-bottom: 1rem; text-align: center; outline: none;'
+      input.style.cssText = 'width: 100%; box-sizing: border-box; padding: 0.75rem; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-accent); font-size: 1rem; margin-bottom: 1rem; text-align: center; outline: none;'
       
       const errText = document.createElement('div')
-      errText.style.cssText = 'color: #ff4444; font-size: 0.875rem; margin-bottom: 1rem; display: none;'
+      errText.style.cssText = 'color: var(--color-error); font-size: 0.875rem; margin-bottom: 1rem; display: none;'
       errText.textContent = 'Incorrect passcode'
       
       const actions = document.createElement('div')
@@ -846,11 +846,11 @@ export class BoothApp {
       
       const cancelBtn = document.createElement('button')
       cancelBtn.textContent = 'Cancel'
-      cancelBtn.style.cssText = 'padding: 0.75rem 1.5rem; background: transparent; border: 1px solid #333; color: #888; border-radius: 6px; cursor: pointer;'
+      cancelBtn.style.cssText = 'padding: 0.75rem 1.5rem; background: transparent; border: 1px solid var(--color-border); color: var(--color-text-sub); border-radius: 6px; cursor: pointer;'
       
       const submitBtn = document.createElement('button')
       submitBtn.textContent = 'Unlock'
-      submitBtn.style.cssText = 'padding: 0.75rem 1.5rem; background: #fff; color: #000; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;'
+      submitBtn.style.cssText = 'padding: 0.75rem 1.5rem; background: var(--color-accent); color: var(--color-accent-fg); border: none; border-radius: 6px; font-weight: 600; cursor: pointer;'
       
       box.appendChild(title)
       box.appendChild(input)
@@ -1290,12 +1290,12 @@ export class BoothApp {
     if (this.isEventConnected()) {
       this.startBtn.textContent = 'Start'
       Object.assign(this.startBtn.style, {
-        background: '#fff', color: '#000', cursor: 'pointer',
+        background: 'var(--color-accent)', color: 'var(--color-accent-fg)', cursor: 'pointer',
       })
     } else {
       this.startBtn.textContent = 'Booth Not Connected'
       Object.assign(this.startBtn.style, {
-        background: 'rgba(255,255,255,0.1)', color: '#666', cursor: 'pointer',
+        background: 'rgba(255,255,255,0.1)', color: 'var(--color-text-muted)', cursor: 'pointer',
       })
     }
   }
@@ -1490,7 +1490,7 @@ export class BoothApp {
       this.captureBtn.style.display = 'block'
       this.captureBtn.style.visibility = 'visible'
       this.statusBar.appendChild(this.captureBtn)
-      this.previewBox.style.background = '#000'
+      this.previewBox.style.background = 'var(--color-accent-fg)'
       this.statusActions.style.display = 'flex'
       this.pauseBtn.style.display = 'none'
 
@@ -1539,10 +1539,10 @@ export class BoothApp {
       position: absolute; inset: 0;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: rgba(0,0,0,0.7);
-      color: #fff; font-family: sans-serif; z-index: 20;
+      color: var(--color-accent); font-family: sans-serif; z-index: 20;
     `
     overlay.innerHTML = `
-      <div style="width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; will-change: transform; transform: translateZ(0); box-sizing: border-box;"></div>
+      <div style="width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.2); border-top-color: var(--color-accent); border-radius: 50%; animation: spin 1s linear infinite; will-change: transform; transform: translateZ(0); box-sizing: border-box;"></div>
       <div style="margin-top: 1rem; font-size: 1rem; opacity: 0.85;">Connecting camera…</div>
     `
     // Insert into previewBox (needs position: relative)
@@ -1637,7 +1637,7 @@ export class BoothApp {
       this.stateDisplay.textContent = ''
       this.stateDisplay.style.opacity = '1'
       this.webcamPreview.srcObject = null
-      this.previewBox.style.background = '#222'
+      this.previewBox.style.background = 'var(--color-surface-alt)'
       this.confirmModal.style.display = 'none'
       this.hideDslrError()
       this.updateStartBtn()
@@ -2208,7 +2208,7 @@ export class BoothApp {
         flexDirection: 'column',
       })
       this.processingOverlay.innerHTML = `
-        <div style="width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; will-change: transform; transform: translateZ(0); box-sizing: border-box;"></div>
+        <div style="width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.2); border-top-color: var(--color-accent); border-radius: 50%; animation: spin 1s linear infinite; will-change: transform; transform: translateZ(0); box-sizing: border-box;"></div>
         <div style="margin-top: 1rem; font-size: 1rem; opacity: 0.85;">Processing…</div>
       `
     }
@@ -2233,8 +2233,8 @@ export class BoothApp {
       background: rgba(0,0,0,0.8); text-align: center; padding: 2rem;
     `
     overlay.innerHTML = `
-      <div style="font-size: 1.5rem; font-weight: bold; margin-bottom: 1rem; color: #ff5252;">${title}</div>
-      <div style="font-size: 1.1rem; color: #fff; max-width: 80%;">${message}</div>
+      <div style="font-size: 1.5rem; font-weight: bold; margin-bottom: 1rem; color: var(--color-error);">${title}</div>
+      <div style="font-size: 1.1rem; color: var(--color-accent); max-width: 80%;">${message}</div>
     `
     this.previewBox.appendChild(overlay)
   }

@@ -1001,18 +1001,18 @@ onMounted(() => {
 }
 
 .status-active {
-  background: rgba(34, 197, 94, 0.15);
-  color: #4ade80;
+  background: color-mix(in srgb, var(--color-success) 15%, transparent);
+  color: var(--color-success);
 }
 
 .status-completed, .status-ended {
-  background: rgba(156, 163, 175, 0.15);
-  color: #9ca3af;
+  background: color-mix(in srgb, var(--color-text-muted) 15%, transparent);
+  color: var(--color-text-muted);
 }
 
 .peak-badge {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fcd34d;
+  background: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  color: var(--color-warning);
   padding: 0.15rem 0.5rem;
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
@@ -1087,12 +1087,12 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-.icon-green { background: rgba(34, 197, 94, 0.12); color: #4ade80; }
-.icon-purple { background: rgba(168, 85, 247, 0.12); color: #c084fc; }
-.icon-blue { background: rgba(59, 130, 246, 0.12); color: #60a5fa; }
-.icon-cyan { background: rgba(6, 182, 212, 0.12); color: #22d3ee; }
-.icon-orange { background: rgba(249, 115, 22, 0.12); color: #fb923c; }
-.icon-yellow { background: rgba(234, 179, 8, 0.12); color: #facc15; }
+.icon-green { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success); }
+.icon-purple { background: color-mix(in srgb, var(--color-purple) 12%, transparent); color: var(--color-purple); }
+.icon-blue { background: color-mix(in srgb, var(--color-info) 12%, transparent); color: var(--color-info); }
+.icon-cyan { background: color-mix(in srgb, var(--color-cyan) 12%, transparent); color: var(--color-cyan); }
+.icon-orange { background: color-mix(in srgb, var(--color-orange) 12%, transparent); color: var(--color-orange); }
+.icon-yellow { background: color-mix(in srgb, var(--color-yellow) 12%, transparent); color: var(--color-yellow); }
 
 .kpi-body {
   flex: 1;
@@ -1130,11 +1130,11 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.tag-green { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
-.tag-purple { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
-.tag-blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-.tag-cyan { background: rgba(6, 182, 212, 0.2); color: #22d3ee; }
-.tag-orange { background: rgba(249, 115, 22, 0.2); color: #fb923c; }
+.tag-green { background: color-mix(in srgb, var(--color-success) 20%, transparent); color: var(--color-success); }
+.tag-purple { background: color-mix(in srgb, var(--color-purple) 20%, transparent); color: var(--color-purple); }
+.tag-blue { background: color-mix(in srgb, var(--color-info) 20%, transparent); color: var(--color-info); }
+.tag-cyan { background: color-mix(in srgb, var(--color-cyan) 20%, transparent); color: var(--color-cyan); }
+.tag-orange { background: color-mix(in srgb, var(--color-orange) 20%, transparent); color: var(--color-orange); }
 
 .kpi-subtext {
   display: block;
@@ -1219,9 +1219,9 @@ onMounted(() => {
   border-radius: 50%;
 }
 
-.dot-sessions { background: #4ade80; }
-.dot-views { background: #c084fc; }
-.dot-downloads { background: #22d3ee; }
+.dot-sessions { background: var(--color-success); }
+.dot-views { background: var(--color-purple); }
+.dot-downloads { background: var(--color-cyan); }
 
 .chart-container {
   overflow-x: auto;
@@ -1265,9 +1265,9 @@ onMounted(() => {
   transition: height 0.3s ease;
 }
 
-.bar-sessions { background: #4ade80; }
-.bar-views { background: #c084fc; }
-.bar-downloads { background: #22d3ee; }
+.bar-sessions { background: var(--color-success); }
+.bar-views { background: var(--color-purple); }
+.bar-downloads { background: var(--color-cyan); }
 
 .bar-label {
   position: absolute;
@@ -1305,8 +1305,8 @@ onMounted(() => {
   display: flex;
 }
 
-.progress-qr { background: #c084fc; transition: width 0.3s; }
-.progress-direct { background: #60a5fa; transition: width 0.3s; }
+.progress-qr { background: var(--color-purple); transition: width 0.3s; }
+.progress-direct { background: var(--color-info); transition: width 0.3s; }
 
 .breakdown-list {
   display: flex;
@@ -1360,8 +1360,8 @@ onMounted(() => {
   transition: width 0.3s ease;
 }
 
-.fill-blue { background: #60a5fa; }
-.fill-purple { background: #c084fc; }
+.fill-blue { background: var(--color-info); }
+.fill-purple { background: var(--color-purple); }
 
 .tag-cloud {
   display: flex;
@@ -1512,7 +1512,7 @@ onMounted(() => {
 
 .session-title-tag {
   font-size: 0.65rem;
-  color: #c084fc;
+  color: var(--color-purple);
   font-style: italic;
   max-width: 180px;
   white-space: nowrap;
@@ -1529,13 +1529,13 @@ onMounted(() => {
 }
 
 .metric-purple {
-  background: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
+  background: color-mix(in srgb, var(--color-purple) 15%, transparent);
+  color: var(--color-purple);
 }
 
 .metric-blue {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
+  background: color-mix(in srgb, var(--color-info) 15%, transparent);
+  color: var(--color-info);
 }
 
 .download-cell {
@@ -1547,12 +1547,12 @@ onMounted(() => {
 }
 
 .download-cell.has-val {
-  color: #22d3ee;
+  color: var(--color-cyan);
   font-weight: 600;
 }
 
 .inline-zip-icon {
-  color: #60a5fa;
+  color: var(--color-info);
 }
 
 .total-downloads-text {
@@ -1561,7 +1561,7 @@ onMounted(() => {
 }
 
 .total-highlight {
-  color: #22d3ee;
+  color: var(--color-cyan);
 }
 
 .action-buttons-wrap {
@@ -1633,7 +1633,7 @@ onMounted(() => {
 }
 
 .download-file-icon {
-  color: #22d3ee;
+  color: var(--color-cyan);
 }
 
 .download-meta {
@@ -1767,12 +1767,12 @@ onMounted(() => {
   font-weight: 600;
 }
 
-.badge-green { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
-.badge-purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
-.badge-cyan { background: rgba(6, 182, 212, 0.15); color: #22d3ee; }
-.badge-orange { background: rgba(249, 115, 22, 0.15); color: #fb923c; }
-.badge-yellow { background: rgba(234, 179, 8, 0.15); color: #facc15; }
-.badge-gray { background: rgba(156, 163, 175, 0.15); color: #9ca3af; }
+.badge-green { background: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+.badge-purple { background: color-mix(in srgb, var(--color-purple) 15%, transparent); color: var(--color-purple); }
+.badge-cyan { background: rgba(6, 182, 212, 0.15); color: var(--color-cyan); }
+.badge-orange { background: rgba(249, 115, 22, 0.15); color: var(--color-orange); }
+.badge-yellow { background: rgba(234, 179, 8, 0.15); color: var(--color-yellow); }
+.badge-gray { background: color-mix(in srgb, var(--color-text-muted) 15%, transparent); color: var(--color-text-muted); }
 
 /* Pagination */
 .pagination-bar {

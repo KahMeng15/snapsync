@@ -196,7 +196,7 @@
           {{ printPaused ? 'Resume Print Queue' : 'Pause Print Queue' }}
         </button>
       </div>
-      <div v-if="printEvents.length > 0" class="print-log">
+      <div v-if="(printEvents ?? []).length > 0" class="print-log">
         <div v-for="(ev, i) in printEvents" :key="i" class="print-log-row">
           <span class="print-log-dot" :class="statusClass(ev.status)"></span>
           <span class="print-log-text">
@@ -249,11 +249,11 @@
 
     <!-- Local QR Modal -->
     <Teleport to="body">
-      <div v-if="showRemoteQR" class="app-modal-overlay" @click="showRemoteQR = false" style="z-index: 10000; cursor: pointer;">
+      <div v-if="showRemoteQR" class="app-modal-overlay" @click="showRemoteQR = false" style="cursor: pointer;">
         <div class="app-modal" style="background: white; padding: 2rem; border-radius: 1rem; text-align: center; max-width: 90vw; width: 400px; color: black;" @click.stop>
           <h2 style="margin-bottom: 1rem; margin-top: 0;">Scan to Get Photos</h2>
           <img v-if="remoteQrDataUrl" :src="remoteQrDataUrl" style="width: 100%; height: auto; max-width: 300px; margin: 0 auto; display: block;" />
-          <div v-else style="padding: 4rem; color: #666;">Generating QR...</div>
+          <div v-else class="qr-generating">Generating QR...</div>
           <button class="app-btn btn-primary" style="margin-top: 2rem; width: 100%; padding: 1rem;" @click="showRemoteQR = false">Close</button>
         </div>
       </div>
@@ -693,31 +693,31 @@ onUnmounted(() => {
   text-align: center;
 }
 .btn-primary {
-  background: var(--color-text);
-  color: var(--color-bg);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-text-muted);
+  opacity: 0.85;
 }
 .btn-danger {
   background: var(--color-error);
-  color: #fff;
+  color: var(--color-accent-fg);
 }
 .btn-warning {
-  background: #ff9800;
-  color: #fff;
+  background: var(--color-warning);
+  color: var(--color-accent-fg);
 }
 .btn-pause {
-  background: #ff9800;
-  color: #fff;
+  background: var(--color-warning);
+  color: var(--color-accent-fg);
 }
 .btn-resume {
   background: var(--color-success);
-  color: #fff;
+  color: var(--color-accent-fg);
 }
 .btn-show-qr-active {
-  background: var(--color-info, #2196f3);
-  color: #fff;
+  background: var(--color-info);
+  color: var(--color-accent-fg);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -824,9 +824,9 @@ onUnmounted(() => {
   border-radius: 50%;
   flex-shrink: 0;
 }
-.dot-ok { background: var(--color-success, #22c55e); }
-.dot-err { background: var(--color-error, #ef4444); }
-.dot-active { background: #f59e0b; }
+.dot-ok { background: var(--color-success); }
+.dot-err { background: var(--color-error); }
+.dot-active { background: var(--color-warning); }
 .dot-idle { background: var(--color-border); }
 .print-log-text {
   font-size: 0.75rem;
@@ -865,14 +865,14 @@ onUnmounted(() => {
   justify-content: center;
 }
 .checkmark {
-  color: white;
+  color: var(--color-accent);
   font-size: 2rem;
   font-weight: bold;
 }
 
 /* Preview */
 .preview-container {
-  background: #000;
+  background: var(--color-bg);
   border-radius: var(--radius-md);
   overflow: hidden;
   position: relative;

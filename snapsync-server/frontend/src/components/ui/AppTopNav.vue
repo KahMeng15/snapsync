@@ -15,7 +15,7 @@
           <span class="event-name">{{ event?.name || 'Untitled Event' }}</span>
           <span v-if="currentTitle" class="nav-divider">/</span>
           <span v-if="currentTitle" class="nav-subtitle">{{ currentTitle }}</span>
-          <span v-if="!currentTitle && event?.status" class="event-status" :class="`status-${event.status}`">{{ event.status }}</span>
+          <StatusPill v-if="!currentTitle && event?.status" :status="event.status" :label="event.status" />
         </h1>
       </template>
 
@@ -93,6 +93,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { usePwaInstall } from '../../composables/usePwaInstall'
 import UserDropdown from './UserDropdown.vue'
+import StatusPill from './StatusPill.vue'
 
 const { isInstallable, promptInstall } = usePwaInstall()
 
@@ -218,40 +219,6 @@ const currentRoute = computed(() => {
   height: 24px;
   background: var(--color-border);
   margin: 0 var(--space-2);
-}
-
-.event-status {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-lg);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-
-.status-active {
-  background: color-mix(in srgb, var(--color-success) 15%, transparent);
-  color: var(--color-success);
-}
-.status-upcoming {
-  background: color-mix(in srgb, #3b82f6 15%, transparent);
-  color: #3b82f6;
-}
-.status-completed {
-  background: color-mix(in srgb, #a855f7 15%, transparent);
-  color: #a855f7;
-}
-.status-inactive {
-  background: color-mix(in srgb, var(--color-text-sub, #64748b) 20%, transparent);
-  color: var(--color-text-sub, #64748b);
-}
-.status-ended {
-  background: color-mix(in srgb, var(--color-error) 15%, transparent);
-  color: var(--color-error);
-}
-.status-draft {
-  background: color-mix(in srgb, var(--color-warning) 15%, transparent);
-  color: var(--color-warning);
 }
 
 @media (min-width: 768px) {
