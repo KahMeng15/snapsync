@@ -132,8 +132,11 @@ export class Settings {
   private dslrKillPtpBtn!: HTMLButtonElement
   private dslrExposureSection!: HTMLDivElement
   private panel!: HTMLDivElement
-  private grid!: HTMLDivElement
-  private col2!: HTMLDivElement
+  private layoutEl!: HTMLDivElement
+  private sidebarEl!: HTMLDivElement
+  private contentEl!: HTMLDivElement
+  private panes: Record<string, HTMLDivElement> = {}
+  private activeTab = 'app'
   private devBtn!: HTMLButtonElement
   private headerLogsBtn!: HTMLButtonElement
   private saveBtn!: HTMLButtonElement
@@ -222,13 +225,13 @@ export class Settings {
 
     this.panel = document.createElement('div')
     this.panel.style.cssText = `
-      background: #0f0f0f; padding: 2rem;
+      background: #0f0f0f; padding: 0;
       width: 100%; box-sizing: border-box;
-      flex: 1; overflow-y: auto;
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
     `
 
     const header = document.createElement('div')
-    header.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;'
+    header.style.cssText = 'display: flex; align-items: center; gap: 0.75rem; padding: 1.25rem 2rem; border-bottom: 1px solid #1e1e1e; flex-shrink: 0;'
 
     const backBtn = document.createElement('button')
     backBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`
@@ -255,7 +258,7 @@ export class Settings {
       padding: 0.5rem 1.25rem;
       background: #fff; color: #000; border: none; border-radius: 8px;
       font-size: 0.875rem; font-weight: 600; cursor: pointer;
-      flex-shrink: 0; margin-left: auto;
+      flex-shrink: 0;
     `
     this.saveBtn.addEventListener('click', () => {
       this.save()
@@ -264,25 +267,24 @@ export class Settings {
     })
     header.appendChild(this.saveBtn)
 
+    // Sidebar footer buttons (kept as members for the exposure popover mode)
     this.headerLogsBtn = document.createElement('button')
     this.headerLogsBtn.textContent = 'App Logs'
     this.headerLogsBtn.style.cssText = `
-      padding: 0.5rem 1rem;
+      width: 100%; padding: 0.5rem 1rem;
       background: transparent; color: #aaa; border: 1px solid #333; border-radius: 8px;
-      font-size: 0.8125rem; font-weight: 500; cursor: pointer; margin-right: 0.5rem; flex-shrink: 0;
+      font-size: 0.8125rem; font-weight: 500; cursor: pointer; flex-shrink: 0;
     `
     this.headerLogsBtn.addEventListener('click', () => this.showLogs())
-    header.insertBefore(this.headerLogsBtn, this.saveBtn)
 
     this.devBtn = document.createElement('button')
     this.devBtn.textContent = 'Advanced Dev Options'
     this.devBtn.style.cssText = `
-      padding: 0.5rem 1rem;
+      width: 100%; padding: 0.5rem 1rem;
       background: transparent; color: #888; border: 1px solid #333; border-radius: 8px;
-      font-size: 0.8125rem; font-weight: 500; cursor: pointer; margin-right: 0.5rem; flex-shrink: 0;
+      font-size: 0.8125rem; font-weight: 500; cursor: pointer; flex-shrink: 0;
     `
     this.devBtn.addEventListener('click', () => this.promptForDevOptions())
-    header.insertBefore(this.devBtn, this.saveBtn)
 
     this.cardLogsRow = document.createElement('div')
     this.cardLogsRow.style.cssText = 'margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #2a2a2a; display: none;'
@@ -313,34 +315,143 @@ export class Settings {
 
     this.panel.appendChild(header)
 
-    this.grid = document.createElement('div')
-    this.grid.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; align-items: start;'
+    // Sidebar-tab layout: nav on the left, one pane per tab on the right
+    this.layoutEl = document.createElement('div')
+    this.layoutEl.style.cssText = 'display: flex; flex: 1; min-height: 0;'
 
-    // Column 1 — Server URL + Event OTP + App Passcode
-    const col1 = document.createElement('div')
-    col1.style.cssText = 'display: flex; flex-direction: column; gap: 1.5rem;'
+    this.sidebarEl = document.createElement('nav') as HTMLDivElement
+    this.sidebarEl.style.cssText = `
+      width: 200px; flex-shrink: 0; background: #0a0a0a;
+      border-right: 1px solid #1e1e1e; padding: 1rem 0.75rem;
+      display: flex; flex-direction: column; gap: 0.25rem;
+    `
+
+    this.contentEl = document.createElement('div')
+    this.contentEl.style.cssText = `
+      flex: 1; overflow-y: auto; padding: 2rem;
+      display: flex; justify-content: center;
+    `
+
+    const contentInner = document.createElement('div')
+    contentInner.style.cssText = 'width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 1rem; padding-bottom: 4rem;'
+    this.contentEl.appendChild(contentInner)
+
+    // Tab definitions — each pane hosts its sections
+    const tabDefs: { id: string; label: string; icon: string }[] = [
+      { id: 'app', label: 'App', icon: 'M4 4h16v16H4zM4 9h16M9 20v-7' },
+      { id: 'event', label: 'Event', icon: 'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5' },
+      { id: 'camera', label: 'Camera', icon: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
+      { id: 'capture', label: 'Capture', icon: 'M23 7l-7 5 7 5V7z M14 5H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z' },
+      { id: 'print', label: 'Print', icon: 'M6 9V2h12v7 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v8H6z' },
+      { id: 'uploads', label: 'Uploads', icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12' },
+    ]
+
+    for (const def of tabDefs) {
+      const pane = document.createElement('div')
+      pane.style.cssText = 'display: none; flex-direction: column; gap: 1rem; width: 100%;'
+      contentInner.appendChild(pane)
+      this.panes[def.id] = pane
+
+      const navBtn = document.createElement('button')
+      navBtn.style.cssText = `
+        display: flex; align-items: center; gap: 0.625rem;
+        padding: 0.5rem 0.75rem; border: none;
+        background: transparent; color: #888; font-size: 0.875rem; font-weight: 500;
+        cursor: pointer; text-align: left; transition: background 150ms, color 150ms;
+      `
+      navBtn.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="${def.icon}"/></svg>
+        <span>${def.label}</span>
+      `
+      navBtn.addEventListener('mouseenter', () => {
+        if (this.activeTab !== def.id) navBtn.style.color = '#ccc'
+      })
+      navBtn.addEventListener('mouseleave', () => {
+        if (this.activeTab !== def.id) navBtn.style.color = '#888'
+      })
+      navBtn.addEventListener('click', () => this.switchTab(def.id))
+      this.sidebarEl.appendChild(navBtn)
+    }
+
+    // Sidebar footer: logs + dev options, pinned to bottom
+    const footer = document.createElement('div')
+    footer.style.cssText = 'margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid #1e1e1e;'
+    footer.appendChild(this.headerLogsBtn)
+    footer.appendChild(this.devBtn)
+    this.sidebarEl.appendChild(footer)
+
+    this.layoutEl.appendChild(this.sidebarEl)
+    this.layoutEl.appendChild(this.contentEl)
+    this.panel.appendChild(this.layoutEl)
+
+    // Build sections into their panes
     const appSection = this.createAppSection()
-    col1.appendChild(appSection)
+    appSection.style.borderBottom = 'none'
+    this.panes.app.appendChild(appSection)
+    const passcodeSection = this.createPasscodeSection()
+    passcodeSection.style.borderBottom = 'none'
+    this.panes.app.appendChild(passcodeSection)
+
     const serverSection = this.createServerSection()
     serverSection.style.borderBottom = 'none'
-    col1.appendChild(serverSection)
+    this.panes.event.appendChild(serverSection)
     const otpSection = this.createOtpSection()
     otpSection.style.borderBottom = 'none'
-    col1.appendChild(otpSection)
-    const passcodeSection = this.createPasscodeSection()
-    col1.appendChild(passcodeSection)
-    
-    col1.appendChild(this.createQueueSection())
+    this.panes.event.appendChild(otpSection)
+    this.panes.event.appendChild(this.createConnectionCard())
 
-    // Column 2 — Camera Source, Devices, DSLR Exposure, Focus
-    this.col2 = document.createElement('div')
-    this.col2.style.cssText = 'display: flex; flex-direction: column; gap: 1.5rem;'
+    this.panes.camera.appendChild(this.createCameraPane())
+
+    this.panes.capture.appendChild(this.createCapturePane())
+
+    this.panes.print.appendChild(this.createPrintSection())
+
+    this.panes.uploads.appendChild(this.createQueueSection())
+
+    this.switchTab('app')
+
+    this.overlay.appendChild(this.panel)
+    container.appendChild(this.overlay)
+  }
+
+  private switchTab(id: string) {
+    this.activeTab = id
+    for (const [tabId, pane] of Object.entries(this.panes)) {
+      pane.style.display = tabId === id ? 'flex' : 'none'
+    }
+    const buttons = this.sidebarEl.querySelectorAll<HTMLButtonElement>('nav button')
+    buttons.forEach((btn, i) => {
+      const defIds = ['app', 'event', 'camera', 'capture', 'print', 'uploads']
+      const isActive = defIds[i] === id
+      btn.style.background = isActive ? '#1a1a1a' : 'transparent'
+      btn.style.color = isActive ? '#fff' : '#888'
+      btn.style.boxShadow = isActive ? 'inset 2px 0 0 #fff' : 'none'
+    })
+  }
+
+  // -------------------------------------------------------------------------
+  // Pane builders — each returns a wrapped group of existing sections
+  // -------------------------------------------------------------------------
+
+  private createConnectionCard(): HTMLDivElement {
+    const wrap = document.createElement('div')
+    this.connectionStatus = document.createElement('div')
+    this.connectionStatus.style.cssText = 'font-size: 0.75rem; display: flex; align-items: center; gap: 0.375rem; width: 100%;'
+    wrap.appendChild(this.connectionStatus)
+    return wrap
+  }
+
+  private createCameraPane(): HTMLDivElement {
+    const pane = document.createElement('div')
+    pane.style.cssText = 'display: flex; flex-direction: column; gap: 1rem;'
+
     const cameraSourceSection = this.createCameraSourceSection()
     cameraSourceSection.style.borderBottom = 'none'
-    this.col2.appendChild(cameraSourceSection)
+    pane.appendChild(cameraSourceSection)
+
     const devicesSection = this.createDevicesSection()
     devicesSection.style.borderBottom = 'none'
-    this.col2.appendChild(devicesSection)
+    pane.appendChild(devicesSection)
 
     this.dslrExposureSection = document.createElement('div')
     this.dslrExposureSection.style.cssText = 'display: flex; flex-direction: column; gap: 1rem;'
@@ -511,15 +622,18 @@ export class Settings {
     focusRow.appendChild(focusToggle)
     focusBox.appendChild(focusRow)
     this.dslrExposureSection.appendChild(focusBox)
-    this.col2.appendChild(this.dslrExposureSection)
+    pane.appendChild(this.dslrExposureSection)
+    return pane
+  }
 
-    // Column 3 — Capture
-    const col3 = document.createElement('div')
-    col3.style.cssText = 'display: flex; flex-direction: column; gap: 1.5rem;'
+  private createCapturePane(): HTMLDivElement {
+    const pane = document.createElement('div')
+    pane.style.cssText = 'display: flex; flex-direction: column; gap: 1rem;'
+
     const captureTitle = document.createElement('h3')
     captureTitle.textContent = 'Capture'
     captureTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
-    col3.appendChild(captureTitle)
+    pane.appendChild(captureTitle)
 
     const fields = [
       this.createField('Photos per session', 1, 4, this.settings.photoCount, (v) => { this.settings.photoCount = v; this.markDirty() }, false),
@@ -559,17 +673,17 @@ export class Settings {
     shutterCueRow.appendChild(this.disableShutterCueTrack)
     settingsBox.appendChild(shutterCueRow)
 
-    col3.appendChild(settingsBox)
+    pane.appendChild(settingsBox)
 
     const lvTitle = document.createElement('h3')
     lvTitle.textContent = 'Preview'
     lvTitle.style.cssText = 'font-size: 0.8125rem; font-weight: 600; color: #888; margin: 0; text-transform: uppercase; letter-spacing: 0.05em;'
-    col3.appendChild(lvTitle)
+    pane.appendChild(lvTitle)
 
     const lvDesc = document.createElement('p')
     lvDesc.textContent = 'MJPEG: smooth 30fps preview (settings apply with brief pause). Polling: lower ~3fps (settings update without interruption).'
     lvDesc.style.cssText = 'font-size: 0.75rem; color: #666; margin: 0 0 0.5rem; line-height: 1.4;'
-    col3.appendChild(lvDesc)
+    pane.appendChild(lvDesc)
 
     const liveviewBox = document.createElement('div')
     liveviewBox.style.cssText = 'border: 1px solid #2a2a2a; border-radius: 8px; overflow: hidden;'
@@ -712,17 +826,9 @@ export class Settings {
     mirrorPostSessionRow.appendChild(this.mirrorPostSessionTrack)
     liveviewBox.appendChild(mirrorPostSessionRow)
 
-    col3.appendChild(liveviewBox)
+    pane.appendChild(liveviewBox)
 
-    col3.appendChild(this.createPrintSection())
-
-    this.grid.appendChild(col1)
-    this.grid.appendChild(this.col2)
-    this.grid.appendChild(col3)
-    this.panel.appendChild(this.grid)
-
-    this.overlay.appendChild(this.panel)
-    container.appendChild(this.overlay)
+    return pane
   }
 
   private createPrintSection(): HTMLDivElement {
@@ -1278,10 +1384,6 @@ export class Settings {
     const result = document.createElement('div')
     result.style.cssText = 'margin-top: 0.5rem;'
     section.appendChild(result)
-
-    this.connectionStatus = document.createElement('div')
-    this.connectionStatus.style.cssText = 'margin-top: 0.375rem; font-size: 0.75rem; display: flex; align-items: center; gap: 0.375rem; width: 100%;'
-    section.appendChild(this.connectionStatus)
 
     testBtn.addEventListener('click', async () => {
       const otpVal = input.value.trim()
@@ -2001,7 +2103,7 @@ export class Settings {
           width: 100%; box-sizing: border-box;
           overflow-y: auto; max-height: 80vh;
         `
-        this.grid.style.display = 'none'
+        this.layoutEl.style.display = 'none'
         this.devBtn.style.display = 'none'
         this.headerLogsBtn.style.display = 'none'
         this.panel.appendChild(this.dslrExposureSection)
@@ -2014,15 +2116,18 @@ export class Settings {
           z-index: 30; pointer-events: all;
         `
         this.panel.style.cssText = `
-          background: #0f0f0f; padding: 2rem;
+          background: #0f0f0f; padding: 0;
           width: 100%; box-sizing: border-box;
-          flex: 1; overflow-y: auto;
+          flex: 1; display: flex; flex-direction: column; min-height: 0;
         `
-        this.grid.style.display = 'grid'
+        this.layoutEl.style.display = 'flex'
         this.devBtn.style.display = 'inline-block'
         this.headerLogsBtn.style.display = 'inline-block'
         this.cardLogsRow.style.display = 'none'
-        this.col2.appendChild(this.dslrExposureSection)
+        if (this.dslrExposureSection.parentElement !== this.panes.camera) {
+          this.panes.camera.appendChild(this.dslrExposureSection)
+        }
+        this.switchTab('app')
       }
     }
 
