@@ -14,12 +14,26 @@ import shareRoutes from './routes/share'
 
 const app = express()
 
-app.use(helmet({ contentSecurityPolicy: false }))
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: true,
+    directives: {
+      'default-src': ["'self'"],
+      'script-src': ["'self'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:'],
+      'connect-src': ["'self'"],
+      'frame-ancestors': ["'self'"],
+    },
+  },
+}))
 app.use(compression())
 app.use(express.json())
 
 const corsOptions = {
-  origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : '*',
+  origin: process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
+    : false,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
 }
 app.use(cors(corsOptions))
@@ -59,7 +73,7 @@ app.get([`${basePath}/share`, `${basePath}/share/`], (req, res) => {
 })
 
 // Serve documentation / landing page at the share basePath
-app.get([basePath, `${basePath}/`], (req, res) => {
+app.get([basePath, `${basePath}/`], shareRateLimiter as any, (req, res) => {
   res.sendFile(getDocsPath())
 })
 

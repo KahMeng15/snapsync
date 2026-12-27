@@ -44,7 +44,7 @@ function checkExpiry(event: any) {
 }
 
 
-router.get('/:token/status', async (req: Request, res: Response) => {
+router.get('/:token/status', shareRateLimiter as any, async (req: Request, res: Response) => {
   try {
     const { token } = req.params
     const row = getSessionUploadStatus(token)
@@ -77,7 +77,7 @@ router.get('/:token/status', async (req: Request, res: Response) => {
   }
 })
 
-router.get('/:token', async (req: Request, res: Response) => {
+router.get('/:token', shareRateLimiter as any, async (req: Request, res: Response) => {
   try {
     const token = req.params.token
     let eventId = getEventIdByShareToken(token)
@@ -265,7 +265,7 @@ router.post('/:token/analytics', async (req: Request, res: Response) => {
   }
 })
 
-router.get('/:token/download-all', async (req: Request, res: Response) => {
+router.get('/:token/download-all', shareRateLimiter as any, async (req: Request, res: Response) => {
   try {
     const token = req.params.token
     let eventId = getEventIdByShareToken(token)
@@ -427,7 +427,7 @@ router.get('/:token/download-all', async (req: Request, res: Response) => {
   }
 })
 
-router.get('/:token/photo/:filename', async (req: Request, res: Response) => {
+router.get('/:token/photo/:filename', shareRateLimiter as any, async (req: Request, res: Response) => {
   try {
     const token = req.params.token
     const filename = req.params.filename
@@ -501,12 +501,12 @@ router.get('/:token/photo/:filename', async (req: Request, res: Response) => {
       }
     }
 
-    const filePath = path.join(baseDir, targetFilename)
-    const resolvedPath = path.resolve(filePath)
-
-    if (!resolvedPath.startsWith(path.resolve(baseDir))) {
+    const resolvedBaseDir = path.resolve(baseDir)
+    const resolvedPath = path.resolve(path.join(baseDir, targetFilename))
+    if (resolvedPath !== resolvedBaseDir && !resolvedPath.startsWith(resolvedBaseDir + path.sep)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
+    const filePath = resolvedPath
 
     const download = req.query.download !== undefined
 

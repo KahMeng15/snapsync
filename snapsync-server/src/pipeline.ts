@@ -4,6 +4,16 @@ import path from 'path'
 import fs from 'fs/promises'
 import { config, formatDate, formatTime, formatDateTime, getServerTimeZone } from '@snapsync/shared'
 import { logger } from '@snapsync/shared'
+import { resolveSafePath, isSafeSegment } from './utils/safePath'
+
+function resolveOutputPath(dir: string, name: string): string {
+  const parts = name.split('/')
+  if (!parts.every(isSafeSegment)) {
+    throw new Error(`Invalid output name: ${name}`)
+  }
+  return resolveSafePath(dir, ...parts)
+}
+
 
 export interface ProcessedImage {
   path: string
@@ -57,7 +67,7 @@ export async function processSinglePhoto(
 ): Promise<ProcessedImage> {
   try {
     const dir = outputDir(eventDir)
-    const outputPath = path.join(dir, outputName)
+    const outputPath = resolveOutputPath(dir, outputName)
 
     const rawMetadata = await sharp(rawPath).metadata()
     let frameWidth = rawMetadata.width || 1200
@@ -97,7 +107,7 @@ export async function compileVerticalStrip(
 ): Promise<ProcessedImage> {
   try {
     const dir = outputDir(eventDir)
-    const outputPath = path.join(dir, outputName)
+    const outputPath = resolveOutputPath(dir, outputName)
 
     const photoWidth = 900
     const photoHeight = 1100
@@ -147,7 +157,7 @@ export async function generateThumbnail(
 ): Promise<{ path: string }> {
   try {
     const dir = outputDir(eventDir)
-    const outputPath = path.join(dir, outputName)
+    const outputPath = resolveOutputPath(dir, outputName)
 
     await sharp(inputPath)
       .resize({
@@ -172,7 +182,7 @@ export async function applyWatermark(
 ): Promise<ProcessedImage> {
   try {
     const dir = outputDir(eventDir)
-    const outputPath = path.join(dir, outputName)
+    const outputPath = resolveOutputPath(dir, outputName)
     const metadata = await sharp(inputPath).metadata()
     const w = metadata.width || 1200
     const h = metadata.height || 1800
@@ -336,9 +346,9 @@ export async function applyFrame(
 
   const pipeline = sharp(compositedBuffer).extract({ left: 0, top: 0, width: canvasWidth, height: canvasHeight })
 
-  const webpPath = path.join(outputDir, `${outputBaseName}.webp`)
-  const jpegPath = path.join(outputDir, `${outputBaseName}.jpg`)
-  const thumbPath = path.join(outputDir, `${outputBaseName}_thumb.webp`)
+  const webpPath = resolveOutputPath(outputDir, `${outputBaseName}.webp`)
+  const jpegPath = resolveOutputPath(outputDir, `${outputBaseName}.jpg`)
+  const thumbPath = resolveOutputPath(outputDir, `${outputBaseName}_thumb.webp`)
 
   await fs.mkdir(outputDir, { recursive: true })
 

@@ -73,6 +73,15 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ limit: '10mb', extended: true }))
 app.use(cookieParser())
+// Global CSRF (double-submit cookie) for all cookie-reliant state-changing requests.
+// /internal uses its own x-internal-secret header; /api/share and /booth are
+// cookieless (token/OTP auth, GET-only reads), so CSRF does not apply there.
+app.use((req, res, next) => {
+  if (req.path.startsWith('/internal') || req.path.startsWith('/api/share') || req.path.startsWith('/api/booth') || req.path.startsWith('/api/upload/booth')) {
+    return next()
+  }
+  csrfProtection(req, res, next)
+})
 app.use(setCsrfToken)
 app.use(requestLogger)
 

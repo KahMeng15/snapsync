@@ -17,6 +17,7 @@ import bcrypt from 'bcryptjs'
 const archiver = require('archiver')
 const AdmZip = require('adm-zip')
 import { requireRole, checkLoginLockout, recordFailedLogin, clearFailedLogin } from '../middleware/authMiddleware'
+import { resolveSafePath, isSafeSegment } from '../utils/safePath'
 import {
   updateEventMessages, createEvent, updateEventById, getEvent, listEvents,
   endEvent, deleteEvent, listEventPhotoSessions,
@@ -315,7 +316,8 @@ router.post('/events/:id/frames', tempUpload.single('frame'), async (req: Reques
 router.get('/events/:id/frames/:frameId', async (req: Request, res: Response) => {
   try {
     const { id, frameId } = req.params
-    const configPath = path.join(config.eventFrames(id), frameId, 'config.json')
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const configPath = resolveSafePath(config.eventFrames(id), frameId, 'config.json')
     const configData = await fs.readFile(configPath, 'utf8')
     res.json({ frame: JSON.parse(configData) })
   } catch (error: any) {
@@ -335,8 +337,9 @@ router.patch('/events/:id/frames/:frameId', async (req: Request, res: Response) 
       return res.json({ success: true });
     }
 
-    const configPath = path.join(config.eventFrames(id), frameId, 'config.json')
-    
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const configPath = resolveSafePath(config.eventFrames(id), frameId, 'config.json')
+
     const configData = await fs.readFile(configPath, 'utf8')
     const frameConfig = JSON.parse(configData)
 
@@ -360,7 +363,8 @@ router.patch('/events/:id/frames/:frameId', async (req: Request, res: Response) 
 router.delete('/events/:id/frames/:frameId', async (req: Request, res: Response) => {
   try {
     const { id, frameId } = req.params
-    const frameDir = path.join(config.eventFrames(id), frameId)
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const frameDir = resolveSafePath(config.eventFrames(id), frameId)
     await fs.rm(frameDir, { recursive: true, force: true })
     res.json({ success: true })
   } catch (error: any) {
@@ -371,9 +375,11 @@ router.delete('/events/:id/frames/:frameId', async (req: Request, res: Response)
 router.get('/events/:id/frames/:frameId/image', async (req: Request, res: Response) => {
   try {
     const { id, frameId } = req.params
-    const framePath = path.join(config.eventFrames(id), frameId, 'frame.png')
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const framePath = resolveSafePath(config.eventFrames(id), frameId, 'frame.png')
     const resolvedPath = path.resolve(framePath)
-    if (!resolvedPath.startsWith(path.resolve(config.eventFrames(id)))) {
+    const resolvedFramesDir = path.resolve(config.eventFrames(id))
+    if (resolvedPath !== resolvedFramesDir && !resolvedPath.startsWith(resolvedFramesDir + path.sep)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
     res.sendFile(framePath)
@@ -388,7 +394,8 @@ router.post('/events/:id/frames/:frameId/resize', async (req: Request, res: Resp
     const { targetWidth } = req.body
     if (!targetWidth || targetWidth <= 0) return res.status(400).json({ error: 'Valid targetWidth required' })
 
-    const frameDir = path.join(config.eventFrames(id), frameId)
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const frameDir = resolveSafePath(config.eventFrames(id), frameId)
     const configPath = path.join(frameDir, 'config.json')
     const framePath = path.join(frameDir, 'frame.png')
 
@@ -431,9 +438,10 @@ router.post('/events/:id/frames/:frameId/resize', async (req: Request, res: Resp
 router.post('/events/:id/frames/:frameId/test', async (req: Request, res: Response) => {
   try {
     const { id, frameId } = req.params
-    const configPath = path.join(config.eventFrames(id), frameId, 'config.json')
-    const frameImagePath = path.join(config.eventFrames(id), frameId, 'frame.png')
-    
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const configPath = resolveSafePath(config.eventFrames(id), frameId, 'config.json')
+    const frameImagePath = resolveSafePath(config.eventFrames(id), frameId, 'frame.png')
+
     const configData = await fs.readFile(configPath, 'utf8')
     const frameConfig = JSON.parse(configData)
 
@@ -616,17 +624,6 @@ router.get('/events/:id/analytics', async (req: Request, res: Response) => {
   try {
     const analytics = getEventAnalytics(req.params.id)
     res.json(analytics)
-  } catch (error: any) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-router.post('/events/:id/analytics/seed', async (req: Request, res: Response) => {
-  try {
-    const count = req.body?.count ? parseInt(req.body.count) : 24
-    const result = seedEventAnalytics(req.params.id, { count })
-    const analytics = getEventAnalytics(req.params.id)
-    res.json({ ...result, analytics })
   } catch (error: any) {
     res.status(500).json({ error: error.message })
   }
@@ -856,14 +853,14 @@ router.post('/events/import', requireRole('admin'), zipUpload.single('file'), as
       if (entryName.startsWith('photos/')) {
         const relPath = entryName.substring('photos/'.length)
         if (relPath) {
-          const destFile = path.join(targetPhotosDir, relPath)
+          const destFile = resolveSafePath(targetPhotosDir, ...relPath.split('/'))
           await fs.mkdir(path.dirname(destFile), { recursive: true })
           await fs.writeFile(destFile, entry.getData())
         }
       } else if (entryName.startsWith('frames/')) {
         const relPath = entryName.substring('frames/'.length)
         if (relPath) {
-          const destFile = path.join(targetFramesDir, relPath)
+          const destFile = resolveSafePath(targetFramesDir, ...relPath.split('/'))
           await fs.mkdir(path.dirname(destFile), { recursive: true })
           await fs.writeFile(destFile, entry.getData())
         }
@@ -1099,9 +1096,10 @@ router.get('/events/:id/photos', async (req: Request, res: Response) => {
 router.post('/events/:id/frames/:frameId/backfill', async (req: Request, res: Response) => {
   try {
     const { id, frameId } = req.params
-    const configPath = path.join(config.eventFrames(id), frameId, 'config.json')
-    const frameImagePath = path.join(config.eventFrames(id), frameId, 'frame.png')
-    
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const configPath = resolveSafePath(config.eventFrames(id), frameId, 'config.json')
+    const frameImagePath = resolveSafePath(config.eventFrames(id), frameId, 'frame.png')
+
     const configData = await fs.readFile(configPath, 'utf8')
     const frameConfig = JSON.parse(configData)
 
@@ -1155,9 +1153,10 @@ router.post('/events/:id/frames/:frameId/backfill', async (req: Request, res: Re
 router.post('/events/:id/sessions/:sessionId/frames/:frameId/apply', async (req: Request, res: Response) => {
   try {
     const { id, sessionId, frameId } = req.params
-    const configPath = path.join(config.eventFrames(id), frameId, 'config.json')
-    const frameImagePath = path.join(config.eventFrames(id), frameId, 'frame.png')
-    
+    if (!isSafeSegment(frameId)) return res.status(400).json({ error: 'Invalid frame id' })
+    const configPath = resolveSafePath(config.eventFrames(id), frameId, 'config.json')
+    const frameImagePath = resolveSafePath(config.eventFrames(id), frameId, 'frame.png')
+
     let configData = ''
     try {
       configData = await fs.readFile(configPath, 'utf8')
@@ -1227,7 +1226,8 @@ router.get('/events/:id/sessions/:sessionId/framed', async (req: Request, res: R
     let frameWidth = 0
     let frameHeight = 0
     try {
-      const configPath = path.join(config.eventFrames(eventId), frameId, 'config.json')
+      if (!isSafeSegment(frameId)) throw new Error('Invalid frame id')
+      const configPath = resolveSafePath(config.eventFrames(eventId), frameId, 'config.json')
       const configData = await fs.readFile(configPath, 'utf8')
       const frameConfig = JSON.parse(configData)
       frameWidth = frameConfig.canvasWidth || 0
@@ -1268,11 +1268,10 @@ router.get('/events/:id/photo/framed/:filename', async (req: Request, res: Respo
     const event = getEvent(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
 
-    const framedDir = config.eventFramedPhotos(req.params.id)
-    const filePath = path.join(framedDir, req.params.filename)
-    const resolvedPath = path.resolve(filePath)
+    const framedDir = path.resolve(config.eventFramedPhotos(req.params.id))
+    const filePath = resolveSafePath(framedDir, req.params.filename)
 
-    if (!resolvedPath.startsWith(path.resolve(framedDir))) {
+    if (!isSafeSegment(req.params.filename)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
 
@@ -1317,11 +1316,10 @@ router.get('/events/:id/photo/:filename', async (req: Request, res: Response) =>
     const event = getEvent(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
 
-    const eventDir = config.eventPhotosDir(req.params.id)
-    const filePath = path.join(eventDir, req.params.filename)
-    const resolvedPath = path.resolve(filePath)
+    const eventDir = path.resolve(config.eventPhotosDir(req.params.id))
+    const filePath = resolveSafePath(eventDir, req.params.filename)
 
-    if (!resolvedPath.startsWith(path.resolve(eventDir))) {
+    if (!isSafeSegment(req.params.filename)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
 
@@ -1364,15 +1362,14 @@ router.delete('/events/:id/photo/:filename', async (req: Request, res: Response)
     const event = getEvent(req.params.id)
     if (!event) return res.status(404).json({ error: 'Event not found' })
 
-    const eventDir = config.eventPhotosDir(req.params.id)
-    const filePath = path.join(eventDir, req.params.filename)
-    const resolvedPath = path.resolve(filePath)
+    const eventDir = path.resolve(config.eventPhotosDir(req.params.id))
+    const filePath = resolveSafePath(eventDir, req.params.filename)
 
-    if (!resolvedPath.startsWith(path.resolve(eventDir))) {
+    if (!isSafeSegment(req.params.filename)) {
       return res.status(400).json({ error: 'Invalid path' })
     }
 
-    await fs.unlink(resolvedPath)
+    await fs.unlink(filePath)
     logger.info(`Photo deleted from event ${req.params.id}: ${req.params.filename}`)
     res.json({ success: true })
   } catch (error: any) {
