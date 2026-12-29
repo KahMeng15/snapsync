@@ -25,6 +25,7 @@ const FILE_PATTERNS = [
   /(^|\/)EDSDK(?:_)?(?:\d[\d.]*\.[^.]+)?\.dll$/i,
   /(^|\/)EDSDK\.framework\//i,
   /(^|\/)libEDSDK.*\.dylib$/i,
+  /(^|\/)EdsImage\.dll$/i,
   /(^|\/)edcsdk/i, // older Canon SDK naming
 ]
 

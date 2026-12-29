@@ -1,0 +1,4 @@
+#!/bin/sh
+# Pre-commit guard: block Canon EDSDK material from entering the repository.
+# Install once per clone with:  git config core.hooksPath scripts/hooks
+node scripts/check-no-edsdk.js

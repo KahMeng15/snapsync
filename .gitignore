@@ -82,5 +82,4 @@ snapsync-client/native/edsdk/prebuilds/
 snapsync-client/edsdk-staging/
 
 # Canon software sometimes extracts alongside (harmless to ignore)
-**/ canon/
-**/Canon/
+**/canon/
