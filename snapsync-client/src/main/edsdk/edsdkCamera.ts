@@ -260,6 +260,10 @@ export class EdsdkCamera {
     try {
       await this.close()
       await this.submit('terminate')
+      // Release the result TSFN and stop the SDK thread so Node can exit
+      // cleanly (unreleased ThreadSafeFunctions segfault at teardown).
+      const a = addon as unknown as { releaseTsfn?: () => void } | null
+      try { a?.releaseTsfn?.() } catch { /* older addon without export */ }
     } catch { /* best-effort */ }
   }
 

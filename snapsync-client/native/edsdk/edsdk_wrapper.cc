@@ -56,6 +56,7 @@ struct SdkState {
 SdkState g_state;
 std::thread g_sdkThread;
 bool g_threadStarted = false;
+bool g_tsfnReleased = false;
 
 // Single TSFN marshalling completed tasks back to the JS thread. Created in
 // InitModule; all promises resolve through it.
@@ -531,6 +532,24 @@ Napi::Value Submit(const Napi::CallbackInfo& info) {
 
 } // namespace
 
+// Exported: release the result TSFN before environment teardown. Node
+// crashes (segfault) at exit when a ThreadSafeFunction is still registered —
+// the JS backend must call this after the final 'terminate' task resolves.
+Napi::Value ReleaseTsfn(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  if (g_tsfnReleased) return Napi::Boolean::New(env, false);
+  g_tsfnReleased = true;
+  g_resultTsfn.Release();
+  // Wake the SDK thread so it can observe the released state and exit,
+  // letting Node join it cleanly at environment teardown.
+  {
+    std::lock_guard<std::mutex> lock(g_state.queueMutex);
+    g_state.quit = true;
+  }
+  g_state.queueCv.notify_all();
+  return Napi::Boolean::New(env, true);
+}
+
 // Exported: LoadLibraryW wrapper so JS can pre-load EDSDK.dll / EdsImage.dll
 // from the addon's own directory before require('edsdk.node') resolves
 // dependents. Returns true when the DLL loaded (or was already loaded).
@@ -569,6 +588,8 @@ Napi::Object InitModule(Napi::Env env, Napi::Object exports) {
     Napi::Function::New<Napi::Function::Callback>(env, Submit));
   exports.Set("loadLibrary",
     Napi::Function::New<Napi::Function::Callback>(env, LoadLibraryByPath));
+  exports.Set("releaseTsfn",
+    Napi::Function::New<Napi::Function::Callback>(env, ReleaseTsfn));
   return exports;
 }
 

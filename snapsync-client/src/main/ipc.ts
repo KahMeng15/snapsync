@@ -279,7 +279,10 @@ export function initIpcHandlers(
       const liveviewOk = await dslrManager.startLiveview(_liveviewFrameCallback, liveviewMode)
 
       if (!liveviewOk) {
-        const msg = 'Camera found but liveview failed to start. The macOS PTPCamera daemon may still be holding the USB interface. Unplug and re-plug the camera, then try again.'
+        const isMac = process.platform === 'darwin'
+        const msg = isMac
+          ? 'Camera found but liveview failed to start. The macOS PTPCamera daemon may still be holding the USB interface. Unplug and re-plug the camera, then try again.'
+          : 'Camera found but liveview failed to start. Close other camera apps (EOS Utility, OBS), unplug and re-plug the camera, then try again.'
         console.error(`[IPC] start-dslr-liveview — ${msg}`)
         return { success: false, error: msg }
       }
