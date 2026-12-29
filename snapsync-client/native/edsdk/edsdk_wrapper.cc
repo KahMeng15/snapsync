@@ -531,6 +531,23 @@ Napi::Value Submit(const Napi::CallbackInfo& info) {
 
 } // namespace
 
+// Exported: LoadLibraryW wrapper so JS can pre-load EDSDK.dll / EdsImage.dll
+// from the addon's own directory before require('edsdk.node') resolves
+// dependents. Returns true when the DLL loaded (or was already loaded).
+Napi::Value LoadLibraryByPath(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  if (info.Length() < 1 || !info[0].IsString()) {
+    Napi::TypeError::New(env, "loadLibrary(path: string)").ThrowAsJavaScriptException();
+    return env.Undefined();
+  }
+  std::string utf8 = info[0].As<Napi::String>().Utf8Value();
+  int wlen = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+  std::wstring wide(static_cast<size_t>(wlen), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, wide.data(), wlen);
+  HMODULE mod = LoadLibraryW(wide.c_str());
+  return Napi::Boolean::New(env, mod != nullptr);
+}
+
 namespace detail {
 // Dummy JS callback backing the result TSFN — never invoked; tasks carry
 // their own Pending (promise + callback) through BuildAndResolve.
@@ -550,6 +567,8 @@ Napi::Object InitModule(Napi::Env env, Napi::Object exports) {
   }
   exports.Set("submit",
     Napi::Function::New<Napi::Function::Callback>(env, Submit));
+  exports.Set("loadLibrary",
+    Napi::Function::New<Napi::Function::Callback>(env, LoadLibraryByPath));
   return exports;
 }
 

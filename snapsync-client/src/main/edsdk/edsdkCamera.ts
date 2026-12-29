@@ -127,17 +127,22 @@ export interface EdsdkBackendInfo {
 
 /** Resolve the built addon path relative to dist/main output layout. */
 function addonCandidates(): string[] {
-  const candidates = [
-    // From dist/main (compiled output): ../../../native/edsdk/build/Release
-    // From source layout (dev with tsc): same relative location
-    // electron-builder/forge packages may also place it in resources
-  ]
   const path = require('path')
-  const app = require('electron').app
+  const candidates: string[] = []
+  // Packaged app: extraResource stages edsdk-staging/ into resourcesPath.
+  if (process.resourcesPath) {
+    candidates.push(path.join(process.resourcesPath, 'edsdk-staging', 'edsdk.node'))
+  }
+  // Dev layout: dist/main/edsdk/ → project native/edsdk/build/Release/
+  // Packaged layout: app.asar/dist/main/edsdk/ → app.asar.unpacked/native/
+  // (auto-unpack-natives moves .node files out of the asar) — so also try
+  // swapping 'app.asar' for 'app.asar.unpacked' in the derived base.
   const base = path.dirname(__dirname) // dist/
-  const projectBase = path.dirname(path.dirname(base)) // project root (dev)
+  const projectBase = path.dirname(path.dirname(base)) // project root (dev) or app.asar dir (packaged)
+  const unpackedBase = projectBase.replace(/app\.asar$/, 'app.asar.unpacked')
   candidates.push(
     path.join(projectBase, 'native', 'edsdk', 'build', 'Release', 'edsdk.node'),
+    path.join(unpackedBase, 'native', 'edsdk', 'build', 'Release', 'edsdk.node'),
     path.join(process.resourcesPath || '', 'edsdk.node'),
     path.join(__dirname, 'edsdk.node'),
   )
@@ -151,8 +156,25 @@ function loadAddon(): { ok: boolean; reason?: string } {
   if (addon) return { ok: true }
   try {
     const path = require('path')
+    const fs = require('fs')
     for (const c of addonCandidates()) {
-      if (require('fs').existsSync(c)) {
+      if (fs.existsSync(c)) {
+        // Windows: EDSDK.dll is a dependent DLL of edsdk.node but lives in
+        // this same directory. The default loader search does NOT include
+        // the .node's directory, so pre-load the DLLs explicitly (LoadLibrary
+        // by full path adds them to the resolved-modules set).
+        const dir = path.dirname(c)
+        for (const dll of ['EdsImage.dll', 'EDSDK.dll']) {
+          const dllPath = path.join(dir, dll)
+          if (process.platform === 'win32' && fs.existsSync(dllPath)) {
+            try {
+              require('../native/edsdk/winLoadLibrary')(dllPath)
+            } catch {
+              // Fallback: PATH-based resolution may still succeed if the app
+              // dir or system dirs hold the DLL; attempt addon load anyway.
+            }
+          }
+        }
         addon = require(c)
         log.info('[edsdk] addon loaded:', c)
         return { ok: true }

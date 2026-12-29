@@ -78,6 +78,9 @@ snapsync-client/native/edsdk/build/
 snapsync-client/native/edsdk/*.node
 snapsync-client/native/edsdk/prebuilds/
 
+# Forge packaging staging (copies of the addon + EDSDK DLLs for extraResource)
+snapsync-client/edsdk-staging/
+
 # Canon software sometimes extracts alongside (harmless to ignore)
 **/ canon/
 **/Canon/

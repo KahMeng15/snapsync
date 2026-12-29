@@ -76,6 +76,11 @@ public:
 // exported as "submit" from the module (defined in the .cc file's anonymous
 // namespace; not declared here to keep the header implementation-free).
 
+// Pre-load a dependent DLL (EDSDK.dll, EdsImage.dll) by absolute path so the
+// loader resolves it when edsdk.node is loaded from a packaged resources dir.
+// Exported as "loadLibrary"; Windows-only (returns false elsewhere).
+Napi::Value LoadLibraryByPath(const Napi::CallbackInfo& info);
+
 Napi::Object InitModule(Napi::Env env, Napi::Object exports);
 
 } // namespace edsdk
