@@ -7,6 +7,7 @@ import https from 'https'
 import { initIpcHandlers, applyScreenMode, initPrintSystem, getPrintService } from './ipc'
 import { OfflineQueue } from './offlineQueue'
 import { DslrManager, restorePtpDaemons, fixSystemPath } from './gphoto2'
+import { createCameraManager, getActiveBackend } from './edsdk/cameraManager'
 
 // ---------------------------------------------------------------------------
 // Windows: ensure the Visual C++ runtime is present before the GPU process
@@ -175,7 +176,8 @@ app.on('ready', async () => {
 
   offlineQueue = new OfflineQueue()
   offlineQueue.cleanupOldSessions(7) // Clean up history older than 7 days
-  dslrManager = new DslrManager()
+  dslrManager = createCameraManager() as DslrManager
+  console.log(`[index] camera backend: ${getActiveBackend()}`)
 
   // Print system: persistent queue + OS print backend. Status updates go to the
   // renderer, which relays them to the server for the operator dashboard.

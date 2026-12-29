@@ -41,12 +41,15 @@ public:
   virtual ~Task() { delete pending; }
   virtual void Run() = 0;
 
-  // Build the JS value the promise resolves with. Default: an error object
-  // describing the failure (tasks with meaningful results override this).
+  // Build the JS value the promise resolves with. Default: {ok: bool} plus
+  // error detail on failure (tasks with meaningful results override this).
   virtual Napi::Value BuildValue(Napi::Env env) {
     Napi::Object e = Napi::Object::New(env);
-    e.Set("code", Napi::Number::New(env, static_cast<double>(result.code)));
-    e.Set("message", result.error);
+    e.Set("ok", Napi::Boolean::New(env, result.ok));
+    if (!result.ok) {
+      e.Set("code", Napi::Number::New(env, static_cast<double>(result.code)));
+      e.Set("message", result.error);
+    }
     return e;
   }
 
