@@ -26,6 +26,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # 1b. Block Canon EDSDK material (license forbids redistribution)
+  edsdk-guard:
+    name: Canon EDSDK Non-Redistribution Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Scan tracked tree for EDSDK material
+        run: node scripts/check-no-edsdk.js --all
+
   # 2. Audit Node.js dependencies for vulnerabilities
   dependency-audit:
     name: Dependency Vulnerability Audit

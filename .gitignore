@@ -54,3 +54,30 @@ snapsync-client/help.txt
 
 # Bundled gphoto2 Windows binaries (large, downloaded during setup)
 snapsync-client/vendor/
+
+# ============================================================
+# Canon EDSDK — NEVER COMMIT. Canon's license forbids
+# redistribution. User downloads EDSDK from Canon's developer
+# portal and extracts it locally. See docs/EDSDK-SETUP.md.
+# ============================================================
+
+# The extracted SDK itself (headers, libs, DLLs, framework, docs)
+snapsync-client/native/edsdk/sdk/
+
+# Safety net: any EDSDK artifacts anywhere in the repo
+EDSDK.h
+EDSDKTypes.h
+EDSDK.lib
+EDSDK.dll
+EDSDK.framework/
+libEDSDK.dylib
+**/DPP*
+
+# Built native addon (statically links EDSDK.lib — also not for distribution)
+snapsync-client/native/edsdk/build/
+snapsync-client/native/edsdk/*.node
+snapsync-client/native/edsdk/prebuilds/
+
+# Canon software sometimes extracts alongside (harmless to ignore)
+**/ canon/
+**/Canon/
