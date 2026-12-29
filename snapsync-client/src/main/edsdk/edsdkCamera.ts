@@ -452,12 +452,15 @@ export class EdsdkCamera {
   }
 
   async applyAutoExposure(): Promise<void> {
-    // Reset to auto by writing the camera's auto codes. ISO auto is
-    // 0xFFFFFFFF on most bodies; Tv/Av auto only applies in auto modes.
-    // The photo booth workflow keeps Manual mode, so this is best-effort.
+    // Reset to auto by writing the camera's auto codes. The 80D reports ISO
+    // auto as 0x65 (vendor "Auto" code, not in the classic header enums —
+    // verified on hardware), so write that and treat 0xFFFFFFFF as fallback.
+    // Tv/Av have no auto code in Manual mode; leave them untouched.
     try {
-      await this.submit('setPropU32', { prop: PROP.ISOSpeed, value: 0xFFFFFFFF })
-    } catch { /* some bodies refuse */ }
+      await this.submit('setPropU32', { prop: PROP.ISOSpeed, value: 0x65 })
+    } catch {
+      try { await this.submit('setPropU32', { prop: PROP.ISOSpeed, value: 0xFFFFFFFF }) } catch { /* refuse */ }
+    }
   }
 
   async getHardwareSettings(): Promise<{ iso: string; shutterspeed: string; aperture: string; whitebalance: string }> {
@@ -471,8 +474,12 @@ export class EdsdkCamera {
     const iso = await this.submit<{ ok: boolean; value?: number }>('getPropU32', { prop: PROP.ISOSpeed }).catch(() => null)
     const tv = await this.submit<{ ok: boolean; value?: number }>('getPropU32', { prop: PROP.Tv }).catch(() => null)
     const av = await this.submit<{ ok: boolean; value?: number }>('getPropU32', { prop: PROP.Av }).catch(() => null)
+    // Unknown/vendor codes (e.g. 0x65 = "Auto" on 80D, 0xFFFFFFFF = Auto)
+    // map to 'auto' so the settings reconcile path stays sane.
+    const decodeIsoOr = (c: number) =>
+      (c === 0x65 || c === 0xFFFFFFFF) ? 'auto' : decodeIso(c)
     return {
-      iso: iso?.ok ? decodeIso(iso.value!) : 'auto',
+      iso: iso?.ok ? decodeIsoOr(iso.value!) : 'auto',
       shutterspeed: tv?.ok ? decodeTv(tv.value!) : 'auto',
       aperture: av?.ok ? decodeAv(av.value!) : 'auto',
       whitebalance: 'auto',
