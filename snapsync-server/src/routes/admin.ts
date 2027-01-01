@@ -21,7 +21,7 @@ import { requireRole, checkLoginLockout, recordFailedLogin, clearFailedLogin } f
 import { resolveSafePath, isSafeSegment } from '../utils/safePath'
 import {
   updateEventMessages, createEvent, updateEventById, getEvent, listEvents,
-  endEvent, deleteEvent, listEventPhotoSessions,
+  endEvent, deleteEvent, listEventPhotoSessions, deletePhotoSessions,
   updateEventSettingsById, getGlobalSettings, updateGlobalSettings,
   archiveSession, restoreSession, getEventAnalytics, seedEventAnalytics,
   getAllUsers, insertUser, deleteUser, findUserByEmail, findUserById, updateUser, clearSuperAdmins, regenerateSessionShareId, setEventShareOriginals,
@@ -1454,6 +1454,11 @@ router.post('/events/:id/sessions/batch-delete', async (req: Request, res: Respo
       await Promise.all(toDelete.map((f) => fs.unlink(path.join(eventDir, f))))
     }))
     const deleted = results.filter(r => r.status === 'fulfilled').length
+    try {
+      deletePhotoSessions(sessionIds.filter(id => typeof id === 'string'))
+    } catch (error: any) {
+      logger.error(`Failed to delete photo session rows for event ${req.params.id}: ${error.message}`)
+    }
     res.json({ success: true, deleted })
   } catch (error: any) {
     res.status(500).json({ error: error.message })

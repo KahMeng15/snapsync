@@ -20,6 +20,7 @@ exports.getEvent = getEvent;
 exports.getEventByOtp = getEventByOtp;
 exports.listEvents = listEvents;
 exports.endEvent = endEvent;
+exports.deletePhotoSessions = deletePhotoSessions;
 exports.deleteEvent = deleteEvent;
 exports.ensurePhotoSession = ensurePhotoSession;
 exports.reservePhotoSession = reservePhotoSession;
@@ -921,6 +922,17 @@ function listEvents(includeEnded = false) {
 function endEvent(id) {
     endEventStmt.run(id);
     logger_1.logger.info(`Event ended: ${id}`);
+}
+function deletePhotoSessions(sessionIds) {
+    if (!sessionIds.length)
+        return;
+    const txn = db.transaction((ids) => {
+        const delSession = db.prepare('DELETE FROM photo_sessions WHERE id = ?');
+        for (const id of ids)
+            delSession.run(id);
+    });
+    txn(sessionIds);
+    logger_1.logger.info(`Deleted ${sessionIds.length} photo session(s): ${sessionIds.join(', ')}`);
 }
 function deleteEvent(id) {
     deleteEventStmt.run(id);

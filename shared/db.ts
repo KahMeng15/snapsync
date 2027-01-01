@@ -591,6 +591,16 @@ export function endEvent(id: string) {
   logger.info(`Event ended: ${id}`)
 }
 
+export function deletePhotoSessions(sessionIds: string[]) {
+  if (!sessionIds.length) return
+  const txn = db.transaction((ids: string[]) => {
+    const delSession = db.prepare('DELETE FROM photo_sessions WHERE id = ?')
+    for (const id of ids) delSession.run(id)
+  })
+  txn(sessionIds)
+  logger.info(`Deleted ${sessionIds.length} photo session(s): ${sessionIds.join(', ')}`)
+}
+
 export function deleteEvent(id: string) {
   deleteEventStmt.run(id)
   logger.info(`Event deleted: ${id}`)

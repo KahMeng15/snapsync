@@ -614,7 +614,10 @@ async function deleteSelected() {
     await axios.post(`/api/admin/events/${route.params.id}/sessions/batch-delete`, { sessionIds: ids })
     selectedSessions.value = new Set()
     await loadSessions()
-  } catch {}
+  } catch (err: any) {
+    const msg = err?.response?.data?.error || 'Failed to delete sessions'
+    alert(`Delete failed: ${msg}`)
+  }
 }
 
 import { formatDateTime } from '@/utils/dateFormat'

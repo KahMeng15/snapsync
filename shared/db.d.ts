@@ -164,6 +164,7 @@ export declare function listEvents(includeEnded?: boolean): Array<{
     share_originals: number;
 }>;
 export declare function endEvent(id: string): void;
+export declare function deletePhotoSessions(sessionIds: string[]): void;
 export declare function deleteEvent(id: string): void;
 export declare function ensurePhotoSession(sessionId: string, eventId: string): string;
 export declare function reservePhotoSession(sessionId: string, eventId: string): string;
