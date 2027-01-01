@@ -37,6 +37,7 @@ const fileSrc = (p: string) => p.startsWith('http') ? p : `file://${p}`
 // ---------------------------------------------------------------------------
 
 import { formatTime, formatDate } from '../utils/dateFormat'
+import { requestSessionPrint } from '../utils/printRequest'
 
 function formatDateParts(iso: string): { time: string; date: string } {
   return {
@@ -715,31 +716,23 @@ export class Gallery {
 
     rightCol.appendChild(actionsBox)
 
-    // Reprint action: delegates to BoothApp's print flow via a custom event
+    // Reprint action: unified print flow (shared copies prompt → BoothApp.printSessionPhotos)
     {
       const printBtn = createBtn('Print Photos', async () => {
-        // Copies modal (Electron has no window.prompt) — same n-up aware math as the post-session flow
-        const ps = (window as any).__snapsyncPrintSettings
-        const nUp = ps?.nUp
-        const cells = nUp && nUp.mode !== 'none'
-          ? (nUp.mode === 'row-h' ? Math.max(1, nUp.cols ?? 1)
-            : nUp.mode === 'row-v' ? Math.max(1, nUp.rows ?? 1)
-            : Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1)))
-          : 1
-        const copies = await this.showCopiesModal(cells)
-        if (copies === null) return
         printBtn.textContent = 'Sending to printer...'
         printBtn.disabled = true
-        window.dispatchEvent(new CustomEvent('gallery-print-session', {
-          detail: { sessionId: session.sessionId, copies }
-        }))
-        setTimeout(() => {
-          printBtn.textContent = 'Sent ✓'
-          setTimeout(() => {
-            printBtn.textContent = 'Print Photos'
-            printBtn.disabled = false
-          }, 2000)
-        }, 800)
+        const reset = () => {
+          printBtn.disabled = false
+          printBtn.textContent = 'Print Photos'
+        }
+        await requestSessionPrint(this.detailPage, session.sessionId,
+          (window as any).__snapsyncPrintSettings,
+          (ok) => {
+            reset()
+            printBtn.textContent = ok ? 'Sent ✓' : 'Print failed'
+            setTimeout(() => { printBtn.textContent = 'Print Photos' }, 2000)
+          })
+        reset()
       })
       actionsBox.appendChild(printBtn)
     }
@@ -832,92 +825,6 @@ export class Gallery {
 
     update()
     document.body.appendChild(lb)
-  }
-
-  /** Copies prompt as a modal (Electron renderer has no window.prompt). Returns null on cancel. */
-  private showCopiesModal(cells: number): Promise<number | null> {
-    return new Promise((resolve) => {
-      const modalBg = document.createElement('div')
-      Object.assign(modalBg.style, {
-        position: 'fixed', top: '0', left: '0', width: '100%', height: '100%',
-        background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: '1000'
-      })
-
-      const modalBox = document.createElement('div')
-      Object.assign(modalBox.style, {
-        background: 'var(--color-bg)', padding: '2rem', borderRadius: '12px',
-        width: '90%', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: '0.5rem',
-        boxShadow: '0 10px 25px rgba(0,0,0,0.5)'
-      })
-
-      const title = document.createElement('h3')
-      title.textContent = 'Print photos'
-      title.style.margin = '0'
-      title.style.fontSize = '1.25rem'
-
-      const desc = document.createElement('p')
-      desc.textContent = cells > 1
-        ? `How many copies? (${cells} per sheet, rounded up to whole sheets)`
-        : 'How many copies?'
-      desc.style.color = 'var(--color-text-sub)'
-      desc.style.fontSize = '0.9rem'
-      desc.style.margin = '0'
-
-      const input = createInput({ type: 'number', placeholder: '1' })
-      input.min = '1'
-      input.value = '1'
-      input.style.marginTop = '0.5rem'
-
-      const errorMsg = document.createElement('p')
-      errorMsg.style.color = 'var(--color-error)'
-      errorMsg.style.fontSize = '0.85rem'
-      errorMsg.style.margin = '0'
-      errorMsg.style.display = 'none'
-
-      const btnGroup = document.createElement('div')
-      Object.assign(btnGroup.style, { display: 'flex', gap: '1rem', marginTop: '0.5rem' })
-
-      const cancelBtn = createButton('Cancel', { variant: 'secondary' })
-      cancelBtn.style.flex = '1'
-      const printBtn = createButton('Print', { variant: 'primary' })
-      printBtn.style.flex = '1'
-
-      btnGroup.appendChild(cancelBtn)
-      btnGroup.appendChild(printBtn)
-
-      modalBox.appendChild(title)
-      modalBox.appendChild(desc)
-      modalBox.appendChild(input)
-      modalBox.appendChild(errorMsg)
-      modalBox.appendChild(btnGroup)
-      modalBg.appendChild(modalBox)
-      document.body.appendChild(modalBg)
-      input.focus()
-      input.select()
-
-      const close = (v: number | null) => {
-        modalBg.remove()
-        resolve(v)
-      }
-
-      cancelBtn.addEventListener('click', () => close(null))
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') printBtn.click()
-        if (e.key === 'Escape') close(null)
-      })
-
-      printBtn.addEventListener('click', () => {
-        const n = parseInt(input.value, 10)
-        if (!isFinite(n) || n < 1) {
-          errorMsg.textContent = 'Please enter a number of copies (1 or more).'
-          errorMsg.style.display = 'block'
-          return
-        }
-        close(Math.ceil(n))
-      })
-    })
   }
 
   private async showEmailModal(sessionId: string) {

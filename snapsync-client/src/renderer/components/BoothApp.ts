@@ -7,6 +7,7 @@ import { Settings, connectBoothSocket, boothSocket } from './Settings.js'
 import { Gallery } from './Gallery.js'
 import { createButton, createModal, createInput, createSpinner, showToast } from '../utils/UIKit.js'
 import { composeFrame, loadImages, type FrameConfig } from '../utils/frameCompositor.js'
+import { nUpCellsPerSheet, sheetsForCopies } from '../utils/printRequest.js'
 import { computeSheetLayout, renderSheet, PAPER_SIZES_MM } from '../utils/printLayout.js'
 
 
@@ -1034,6 +1035,10 @@ export class BoothApp {
     const printSettings = (this.settingsData as any)?.printSettings
     if (!printSettings?.enabled) {
       this.plog('warn', `print skipped for ${sessionIds.length} session(s): printing disabled in settings`)
+      showToast('Printing is disabled in Settings — enable it under Print Settings to print.', 'error', 8000)
+      window.dispatchEvent(new CustomEvent('session-print-result', {
+        detail: { sessionIds, ok: false, reason: 'printing disabled in settings' }
+      }))
       return
     }
 
@@ -1041,18 +1046,17 @@ export class BoothApp {
     this.plog('log', `print request: sessions=[${sessionIds.join(',')}] preset=${effectivePreset} requestedCopies=${copies || '(settings default)'} nUp=${JSON.stringify(printSettings.nUp || null)} scaling=${JSON.stringify(printSettings.scaling || null)} border=${JSON.stringify(printSettings.border || null)}`)
 
     // Effective copies: n-up grids round up to whole sheets (sheets × cells).
-    const nUp = printSettings.nUp
-    const cells = nUp && nUp.mode !== 'none'
-      ? (nUp.mode === 'row-h' ? Math.max(1, nUp.cols ?? 1)
-        : nUp.mode === 'row-v' ? Math.max(1, nUp.rows ?? 1)
-        : Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1)))
-      : 1
+    const cells = nUpCellsPerSheet(printSettings.nUp)
 
     for (const sessionId of sessionIds) {
       try {
         let images = await this.prepareSessionImages(sessionId)
         if (images.length === 0) {
           this.plog('warn', `no photos resolved for session ${sessionId}; nothing to print`)
+          showToast(`No photos could be loaded for session ${sessionId} — nothing to print.`, 'error', 8000)
+          window.dispatchEvent(new CustomEvent('session-print-result', {
+            detail: { sessionIds, ok: false, reason: 'no photos resolved' }
+          }))
           continue
         }
         this.plog('log', `session ${sessionId}: ${images.length} image(s) prepared (${images.join(', ')})`)
@@ -1068,7 +1072,7 @@ export class BoothApp {
               margins: presetMeta?.margins || { top: 0, right: 0, bottom: 0, left: 0 },
               scaling: printSettings.scaling,
               border: printSettings.border,
-              nUp,
+              nUp: printSettings.nUp,
               orientation: printSettings.orientation,
             })]
           } catch (e) {
@@ -1079,7 +1083,7 @@ export class BoothApp {
 
         // Copies requested → sheets needed (ceil), printed copies = sheets × cells
         const requestedCopies = copies || printSettings.copies || 1
-        const sheets = Math.max(1, Math.ceil(requestedCopies / cells))
+        const sheets = sheetsForCopies(requestedCopies, cells)
         this.plog('log', `copies math: requested=${requestedCopies} cellsPerSheet=${cells} → sheets=${sheets} (printed copies sent to queue)`)
 
         await window.snapsync?.printPhotos({
@@ -1091,8 +1095,15 @@ export class BoothApp {
       } catch (e) {
         this.plog('error', `failed to enqueue print for session ${sessionId}: ${e}`)
         console.error(`[BoothApp] failed to enqueue print for session ${sessionId}:`, e)
+        window.dispatchEvent(new CustomEvent('session-print-result', {
+          detail: { sessionIds, ok: false, reason: String(e) }
+        }))
+        return
       }
     }
+    window.dispatchEvent(new CustomEvent('session-print-result', {
+      detail: { sessionIds, ok: true }
+    }))
   }
 
   /**
@@ -1376,17 +1387,11 @@ export class BoothApp {
       const cmd = (e as CustomEvent).detail
       this.handleBoothCommand(cmd)
     })
-    document.addEventListener('gallery-print-session', (e: Event) => {
+    // Unified session print requests (Gallery reprint + PhotoPreview post-session)
+    window.addEventListener('session-print-request', (e: Event) => {
       const detail = (e as CustomEvent).detail || {}
       if (detail.sessionId) this.printSessionPhotos([detail.sessionId], undefined, detail.copies)
-        .catch((err) => console.error('[booth] gallery reprint failed:', err))
-    })
-    document.addEventListener('preview-print-session', (e: Event) => {
-      const detail = (e as CustomEvent).detail || {}
-      if (detail.sessionId) {
-        this.printSessionPhotos([detail.sessionId], undefined, detail.copies)
-          .catch((err) => console.error('[booth] post-session print failed:', err))
-      }
+        .catch((err) => console.error('[booth] session print failed:', err))
     })
     document.addEventListener('booth-ws-share-id', (e: Event) => {
       const data = (e as CustomEvent).detail

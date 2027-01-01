@@ -9,7 +9,8 @@
 import { formatDate, formatTime, formatDateTime } from './dateFormat.js'
 
 export interface FramePlaceholder {
-  index: number
+  /** Optional explicit photo index; real frame configs omit it → positional order (parity with server applyFrame). */
+  index?: number
   x: number
   y: number
   width: number
@@ -89,7 +90,8 @@ function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: numb
 /**
  * Compose photos onto a frame, mirroring applyFrame().
  * @param frameImg HTMLImageElement of the frame PNG (or null for frameless)
- * @param photoImgs photo images in placeholder-index order
+ * @param photoImgs photo images, matched to placeholders positionally
+ *   (ph.index overrides only when the config explicitly sets it)
  */
 export async function composeFrame(
   frameConfig: FrameConfig,
@@ -110,8 +112,12 @@ export async function composeFrame(
   if (frameImg && frameConfig.layering === 'background') {
     ctx.drawImage(frameImg, 0, 0, cw, ch)
   }
-  for (const ph of frameConfig.placeholders) {
-    const img = photoImgs[ph.index] ?? photoImgs[ph.index % Math.max(1, photoImgs.length)]
+  for (let i = 0; i < frameConfig.placeholders.length; i++) {
+    const ph = frameConfig.placeholders[i]
+    // Server parity: placeholders map to photos in order; a config-set index wins.
+    const img = ph.index !== undefined
+      ? photoImgs[ph.index] ?? photoImgs[ph.index % Math.max(1, photoImgs.length)]
+      : photoImgs[i]
     if (img) drawCover(ctx, img, ph.x, ph.y, ph.width, ph.height, ph.borderRadius)
   }
   if (frameImg && frameConfig.layering !== 'background') {
