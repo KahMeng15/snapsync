@@ -43,6 +43,29 @@ export const PAPER_SIZES_MM: Record<string, { width: number; height: number }> =
   'Letter': { width: 215.9, height: 279.4 },
 }
 
+/**
+ * Resolve a paper-size token to physical dimensions in mm. Known built-ins
+ * come from the table; driver tokens like `216x318mm`, `203x267mm` or
+ * `Custom.1016x1524mm` (tenths of mm) are parsed directly, so any size the
+ * printer's own option list offers works in layout code without being
+ * pre-registered.
+ */
+export function resolvePaperSizeMm(size: string): { width: number; height: number } {
+  const known = PAPER_SIZES_MM[size]
+  if (known) return known
+  // Custom.1016x1524mm — CUPS tenths-of-mm form (from printBackend media args)
+  const cups = size.match(/^(?:Custom\.)?(\d+)x(\d+)mm$/i)
+  if (cups) return { width: parseInt(cups[1], 10) / 10, height: parseInt(cups[2], 10) / 10 }
+  // 216x318mm — driver PageSize tokens with explicit mm
+  const mm = size.match(/^([\d.]+)x([\d.]+)mm$/i)
+  if (mm) return { width: parseFloat(mm[1]), height: parseFloat(mm[2]) }
+  // 8.5x11in — inch tokens
+  const inch = size.match(/^([\d.]+)x([\d.]+)in$/i)
+  if (inch) return { width: parseFloat(inch[1]) * 25.4, height: parseFloat(inch[2]) * 25.4 }
+  // Named driver sizes we can't measure (Postcard, EnvDL, …) — A4 fallback
+  return PAPER_SIZES_MM['4x6']
+}
+
 export interface SheetMargins {
   top: number; right: number; bottom: number; left: number
 }
@@ -86,7 +109,7 @@ export interface SheetLayout {
  * carved out of each cell so the grid stays regular even with per-side borders.
  */
 export function computeSheetLayout(input: SheetLayoutInput): SheetLayout {
-  const size = PAPER_SIZES_MM[input.paperSize] ?? PAPER_SIZES_MM['4x6']
+  const size = resolvePaperSizeMm(input.paperSize)
   const landscape = input.orientation === 'landscape'
   const paperW = landscape ? size.height : size.width
   const paperH = landscape ? size.width : size.height
@@ -201,7 +224,7 @@ export function clampNUpCells(nUp?: PrintNUp): number {
 export function renderSheet(
   canvas: HTMLCanvasElement,
   layout: SheetLayout,
-  img: HTMLImageElement | null,
+  img: HTMLImageElement | null | HTMLImageElement[],
   opts: {
     scaling?: PrintScaling
     border?: PrintBorder
@@ -221,7 +244,11 @@ export function renderSheet(
 
   const border = opts.border
   const borderColor = border?.color === 'black' ? '#000000' : '#ffffff'
+  // Multi-photo n-up: one image per cell, in order; extras cycle if the grid
+  // has more cells than photos (single image keeps current behavior).
+  const imgs = Array.isArray(img) ? img : img ? [img] : []
 
+  let cellIndex = 0
   for (const cell of layout.cells) {
     // border block
     if (border && (border.top > 0 || border.right > 0 || border.bottom > 0 || border.left > 0)) {
@@ -233,13 +260,15 @@ export function renderSheet(
         Math.round(cell.bh * pxPerMm),
       )
     }
-    if (!img) continue
+    if (imgs.length === 0) continue
+    const cellImg = imgs[Math.min(cellIndex, imgs.length - 1)]
+    cellIndex++
     const placement = imagePlacement(
       { x: cell.x, y: cell.y, w: cell.w, h: cell.h },
-      img.naturalWidth, img.naturalHeight,
+      cellImg.naturalWidth, cellImg.naturalHeight,
       opts.scaling, dpi,
     )
-    drawImageFitted(ctx, img, placement, opts.scaling, pxPerMm)
+    drawImageFitted(ctx, cellImg, placement, opts.scaling, pxPerMm)
   }
 
   // cut guides between cells (thin gray lines) — useful for scissors

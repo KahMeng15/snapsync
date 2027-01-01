@@ -117,13 +117,22 @@ export class PrintService {
       const msg = String(err?.message || err)
       // Retry up to 3 times (transient printer errors), then fail permanently
       this.queue.markFailed(job.id, msg, true)
-      const status = this.queue.getAll(200).find(j => j.id === job.id)?.status ?? 'failed'
+      const now = this.queue.getAll(200).find(j => j.id === job.id)
+      const status = now?.status ?? 'failed'
+      const attempts = (now?.retries ?? 0) + 1
       if (status === 'pending') {
-        console.warn(`[print] job ${job.id} failed, will retry (attempt ${(job.retries ?? 0) + 1}/3): ${msg}`)
+        // Back off before retrying: the most common failure is an asleep/offline
+        // printer — an immediate retry just burns all 3 attempts in <1s.
+        const delay = 5000 * attempts
+        console.warn(`[print] job ${job.id} failed, will retry (attempt ${attempts}/3) in ${delay / 1000}s: ${msg}`)
+        this.emit({ jobId: job.id, sessionId: job.session_id, status, error: msg, queueDepth: this.queue.getDepth() })
+        await new Promise(r => setTimeout(r, delay))
+        if (this.paused) { console.log(`[print] paused during backoff for job ${job.id}; job stays pending`); return }
+        this.queue.markPendingAgain(job.id)
       } else {
-        console.error(`[print] job ${job.id} FAILED permanently after ${(job.retries ?? 0) + 1} attempts: ${msg}`)
+        console.error(`[print] job ${job.id} FAILED permanently after ${attempts} attempts: ${msg}`)
+        this.emit({ jobId: job.id, sessionId: job.session_id, status, error: msg, queueDepth: this.queue.getDepth() })
       }
-      this.emit({ jobId: job.id, sessionId: job.session_id, status, error: msg, queueDepth: this.queue.getDepth() })
     }
   }
 
@@ -135,6 +144,10 @@ export class PrintService {
       || s?.presetByPaperSize?.[job.paper_size]
       || s?.defaultPresetId
     const preset = presets.find((p: any) => p?.id === presetId) ?? presets.find((p: any) => p?.id === s?.defaultPresetId)
+    // Paper size: job-level wins; otherwise the matched preset's size, else 4x6.
+    // (BoothApp enqueues without paperSize, so the preset must drive it — a
+    // hardcoded 4x6 crops A4/5x7/2x6-composed sheets onto the wrong media.)
+    const paperSize = job.paper_size || preset?.paperSize || '4x6'
     // Merge settings-level and preset-level advancedOptions (preset wins)
     const advancedOptions: Record<string, string> = {}
     if (s?.advancedOptions && typeof s.advancedOptions === 'object') Object.assign(advancedOptions, s.advancedOptions)
@@ -142,7 +155,7 @@ export class PrintService {
     const resolved: PrintOptions = {
       imagePath: job.image_path,
       printerName: s?.printerMode === 'named' ? (job.paper_size === '2x6' ? s?.printerNameStrip || s?.printerName : s?.printerName) : undefined,
-      paperSize: job.paper_size || '4x6',
+      paperSize,
       fit: preset?.fit === 'cover' ? 'cover' : 'contain',
       align: preset?.align === 'top' ? 'top' : 'center',
       margins: preset?.margins && typeof preset.margins === 'object'

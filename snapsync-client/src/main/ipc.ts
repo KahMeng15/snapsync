@@ -1227,6 +1227,7 @@ export function initPrintSystem(
   _printService.onStatus(onStatus)
   _printService.setSettings((getSettingsSync().printSettings as any) || {})
   _frameCache = new FrameCache(userDataPath)
+  printQueue.recoverPrinting()
   printQueue.cleanupOld(7)
   return { printService: _printService, frameCache: _frameCache }
 }
@@ -1283,8 +1284,11 @@ ipcMain.handle('print-test', async () => {
   const testPath = path.join(os.default.tmpdir(), `snapsync-test-print-${Date.now()}.png`)
   const { printImage } = await import('./printBackend')
   const size = { width: 101.6, height: 152.4 } // 4x6 mm
-  const w = Math.round(size.width * 15)
-  const h = Math.round(size.height * 15)
+  // Render at a true 300 dpi so the "300 dpi" label on the page is honest
+  // (previous 15 px/mm ≈ 381 dpi) and the border inset is a real 3 mm.
+  const pxPerMm = 300 / 25.4
+  const w = Math.round(size.width * pxPerMm)
+  const h = Math.round(size.height * pxPerMm)
   // Render via an offscreen window drawing on a <canvas> (SVG-in-data-URL +
   // calc() widths are unreliable; canvas gives a deterministic raster).
   const html = `<!doctype html><html><body style="margin:0;background:#fff">
@@ -1351,6 +1355,12 @@ ipcMain.handle('print-test', async () => {
     testWin.destroy()
   }
   const settings = getSettingsSync().printSettings || {}
+  // Paper size resolved like real jobs: presetByPaperSize/defaultPresetId →
+  // preset.paperSize — no id-string sniffing.
+  const presets: any[] = Array.isArray(settings.presets) ? settings.presets : []
+  const testPresetId = settings.presetByPaperSize?.['4x6'] || settings.defaultPresetId
+  const testPreset = presets.find((p: any) => p?.id === testPresetId)
+  const testPaperSize = testPreset?.paperSize || '4x6'
   const testJobId = `test-${Date.now()}`
   const sendTestStatus = (status: string, error?: string) => {
     console.log(`[print] test print status: ${status}${error ? ` (${error})` : ''}`)
@@ -1363,7 +1373,7 @@ ipcMain.handle('print-test', async () => {
     await printImage({
       imagePath: testPath,
       printerName: settings.printerMode === 'named' ? settings.printerName : undefined,
-      paperSize: settings.defaultPresetId?.includes('2x6') ? '2x6' : '4x6',
+      paperSize: testPaperSize,
       fit: 'contain',
       align: 'center',
       margins: { top: 0, right: 0, bottom: 0, left: 0 },

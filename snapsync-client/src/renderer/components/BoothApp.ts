@@ -1063,7 +1063,7 @@ export class BoothApp {
         const presetMeta = (printSettings.presets || []).find((p: any) => p.id === effectivePreset)
         if (cells > 1 || (printSettings.border && (printSettings.border.top > 0 || printSettings.border.right > 0 || printSettings.border.bottom > 0 || printSettings.border.left > 0)) || printSettings.scaling?.mode === 'fill' || printSettings.scaling?.mode === 'actual' || printSettings.scaling?.mode === 'custom') {
           try {
-            images = [await this.composeSheet(images[0], {
+            images = [await this.composeSheet(images, {
               paperSize: presetMeta?.paperSize || '4x6',
               margins: presetMeta?.margins || { top: 0, right: 0, bottom: 0, left: 0 },
               scaling: printSettings.scaling,
@@ -1206,7 +1206,7 @@ export class BoothApp {
    * single PNG at 300 dpi — the same layout engine the settings preview uses,
    * so the printed output matches the preview by construction.
    */
-  private async composeSheet(imagePath: string, opts: {
+  private async composeSheet(imagePaths: string[], opts: {
     paperSize: string
     margins: { top: number; right: number; bottom: number; left: number }
     scaling?: any
@@ -1214,7 +1214,7 @@ export class BoothApp {
     nUp?: any
     orientation?: 'portrait' | 'landscape'
   }): Promise<string> {
-    const [img] = await loadImages([imagePath])
+    const imgs = await loadImages(imagePaths)
     const layout = computeSheetLayout({
       paperSize: opts.paperSize,
       margins: opts.margins,
@@ -1224,7 +1224,7 @@ export class BoothApp {
       orientation: opts.orientation,
     })
     const canvas = document.createElement('canvas')
-    renderSheet(canvas, layout, img, {
+    renderSheet(canvas, layout, imgs, {
       scaling: opts.scaling,
       border: opts.border,
       dpi: 300,

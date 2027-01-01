@@ -1,0 +1,210 @@
+# Canon Network Printer — Technical Implementation Guide (macOS/CUPS)
+
+> Reference doc for dev agents. All commands verified on macOS (Darwin 25.6.0)
+> against queue `Canon_MF4400_Series_2` on 2027-01-02. A working harness exists
+> at `canon_print_test.sh` in this directory; this doc explains what it does,
+> why, and how to extend it.
+
+## 1. Environment facts (as verified)
+
+| Fact | Value |
+|---|---|
+| Target queue | `Canon_MF4400_Series_2` (system default destination) |
+| Connection type | Network — AirPrint/IPP over TLS via Bonjour |
+| Device URI | `dnssd://Canon%20MF4400%20Series%20%40%20<host>._ipps._tcp.local./?uuid=...` |
+| CUPS proxy URI | `ipp://localhost/printers/Canon_MF4400_Series_2` (how CUPS reaches the device) |
+| PPD path | `/private/etc/cups/ppd/Canon_MF4400_Series_2.ppd` |
+| CUPS test image | `/usr/share/cups/ipptool/testfile.jpg` (ships with macOS) |
+| ipptool test files | `/usr/share/cups/ipptool/*.test` |
+| Other queues present | `Canon_E470_series` (USB), `HP_DeskJet_2130_series` (USB), `HP_DeskJet_2700_series*` (network+USB), `DocuCentre_IV_C2265` (network), `_10_1_55_8` (raw LPD) |
+
+Key architectural point: **macOS print system = CUPS**. USB and network printers
+are handled identically once a queue exists; only the device URI differs.
+Everything below works for both. Network discovery is via Bonjour (`dnssd`),
+so the printer must be on the same network and awake; USB only needs to be
+powered and cabled.
+
+## 2. How to query printer properties
+
+Three layers, in priority order at print time (highest first):
+
+1. **Per-job options** — `-o KEY=VALUE` on the `lp` command line.
+2. **User defaults** — per-user, stored in `~/Library/Preferences/org.cups.printers.plist`.
+3. **System/printer defaults** — the PPD `*Default...` entries, edited with `sudo lpadmin`.
+
+Commands:
+
+```bash
+# Option list with choices; '*' marks the active default. PRIMARY discovery tool.
+lpoptions -p Canon_MF4400_Series_2 -l
+
+# Current effective defaults as a flat string (KEY=VALUE space-separated)
+lpoptions -p Canon_MF4400_Series_2
+
+# Device URI, driver, state
+lpstat -v Canon_MF4400_Series_2
+lpstat -l -p Canon_MF4400_Series_2
+
+# Raw IPP Get-Printer-Attributes through the local queue (~14.6 KB response)
+ipptool -tv ipp://localhost/printers/Canon_MF4400_Series_2 \
+        /usr/share/cups/ipptool/get-printer-attributes.test
+
+# Inspect a specific option's meaning/constraints in the PPD
+grep -A2 '^\*CNTonerSaving' /private/etc/cups/ppd/Canon_MF4400_Series_2.ppd
+```
+
+Verified option set on the MF4400 (values in brackets, `*` = default):
+
+```
+PageSize      [Letter Legal Statement Executive A5 B5 *A4 Postcard ... Custom.WIDTHxHEIGHT]
+Collate       [*True False]
+MediaType     [*PlainPaper PlainPaperL RECYCLED COLOR HEAVY1 HEAVY2 OHP LABELS POSTCARD ENVELOPE Rough Rough2 Rough3]
+Resolution    [*600x600dpi 1200x600dpi]
+CNTonerSaving [True *False]
+CNBrightness  [1..11, *6]
+CNContrast    [1..11, *6]
+CNBarCode     [*False True]
+CNWhiteGap    [*False True]
+CNSpecialPrintMode [Off Mode1 *Mode2 Mode3 Mode4]
+CNHalftone    [*pattern1]
+CNGamma       [*1.4]
+```
+
+Gotcha: `lpoptions` (flat form) also emits CUPS-internal metadata
+(`device-uri`, `printer-state`, `job-hold-until`, ...) that is **not** a PPD
+option. When diffing defaults, filter to keys that appear in `lpoptions -l`
+output, otherwise you get false positives. The harness does this.
+
+## 3. How to edit printer properties
+
+```bash
+# User defaults (no sudo needed, applies immediately for this user)
+lpoptions -p Canon_MF4400_Series_2 -o Resolution=1200x600dpi CNTonerSaving=True
+
+# System-wide persistent default (needs sudo; skip if auth unavailable)
+sudo lpadmin -p Canon_MF4400_Series_2 -o Resolution=1200x600dpi
+
+# Reset to the printer default: read the starred value out of -l, then set it
+def=$(lpoptions -p Canon_MF4400_Series_2 -l | awk -F'[: ]' -v k=Resolution \
+      '$1==k"/"{for(i=1;i<=NF;i++) if($i~/^\*/){sub(/^\*/,"",$i); print $i; exit}}')
+lpoptions -p Canon_MF4400_Series_2 -o "Resolution=$def"
+```
+
+Rules the harness enforces:
+- Validate every `KEY=VALUE` against `lpoptions -l` before applying; reject
+  unknown keys and values (CUPS itself may silently accept-and-ignore others).
+- Always offer a rollback check: compare current user defaults against starred
+  printer defaults before/after experiments (harness `diff` command).
+
+## 4. Creating a proper print file
+
+Any format CUPS can rasterize works: JPEG, PNG, TIFF, PDF, PostScript, plain
+text. Guidance:
+
+- **PDF is the most predictable** — fixed page geometry, no DPI guessing.
+  Convert an image to PDF: `sips -s format pdf in.png --out out.pdf`
+  or `cupsfilter in.png > out.pdf`.
+- Match pixel dimensions to paper: A4 @ 600 dpi = 4960 x 7016 px; Letter @ 600 dpi = 5100 x 6600 px.
+- The harness defaults to `/usr/share/cups/ipptool/testfile.jpg` (CUPS'
+  built-in full-page test pattern) so tests need no fixture files.
+
+### Validation BEFORE sending (dry run, no paper touched)
+
+```bash
+PPD=/private/etc/cups/ppd/Canon_MF4400_Series_2.ppd
+cupsfilter -D -p "$PPD" file.jpg > /dev/null && echo "renders OK for this printer"
+```
+
+`cupsfilter` runs CUPS' actual filter chain against the file with the printer's
+PPD — if it exits 0 and produces raster bytes, `lp` of the same file will not
+fail with "Filter failed". Notes:
+- There is **no `-i` flag** on modern cupsfilter; input type is inferred.
+- `-p "$PPD"` targets the printer-specific conversion; without it you only
+  validate the file generically.
+- `-D` = dump output (redirect to /dev/null or capture to inspect raster).
+
+## 5. How to send a print job
+
+```bash
+# Per-job options override defaults; job name helps identification
+lp -d Canon_MF4400_Series_2 -t "print-test-$(date +%H%M%S)" \
+   -o Resolution=600x600dpi -o MediaType=PlainPaper file.jpg
+```
+
+Parse the job ID from stdout: `lp ...` prints
+`request id is Canon_MF4400_Series_2-316 (1 file(s))` → job ID is field 4.
+
+### Watching for completion
+
+```bash
+# Pending? (loop this every ~2s)
+lpstat -W not-completed -o Canon_MF4400_Series_2 | grep -c "<jobid>"
+
+# Completed? Authoritative success signal = job appears here / disappears from pending
+lpstat -W completed -o Canon_MF4400_Series_2 | grep "<jobid>"
+```
+
+Verified behavior on this queue:
+- A real job took ~16 s from accept to completed (printer wake + processing).
+- The AirPrint backend's **history is delayed/unreliable** — immediately after
+  completion, `-W completed` may still list only old jobs; the transition of
+  the job out of `not-completed` without error is the reliable success signal.
+  Wait ~60 s max, then report stuck.
+
+### Failure modes observed/documented
+
+| Symptom | Cause | Action |
+|---|---|---|
+| Job sits in `not-completed` indefinitely | Printer asleep / offline | Wake printer; `clean` (cancel all) if stuck |
+| `Filter failed` state | File not rasterizable for this printer | Run the `cupsfilter` dry run; fix file |
+| Job "completes" but no paper | Wrong `MediaType` (pickup miss), empty tray | Check tray, try `MediaType=PlainPaper` |
+| `lpstat: Invalid destination name` | Passing `queue-N` to `lpstat -o` | `lpstat -o` takes destinations; use plain `lpstat` or queue name |
+
+## 6. Validating functionality end-to-end
+
+Checklist (each step maps to a harness command):
+
+1. `validate` — file renders through CUPS' filter chain for this printer's PPD.
+2. `status` — printer idle, queue empty.
+3. `print` — send real job, poll to COMPLETED.
+4. Physical check — paper came out with expected content (queue-level
+   completion ≠ physical output; confirm on paper).
+5. `status` — job appears in completed history (may lag ~a minute).
+6. `diff` — if defaults were changed, confirm empty diff / restore.
+
+Independent verification paths:
+- GUI: System Settings → Printers & Scanners → queue → Open Print Queue (⌘P from any app hits the same queue).
+- Raw IPP conformance: `ipptool -tv ipp://localhost/printers/<queue> /usr/share/cups/ipptool/ipp-2.0.test`
+- Logs: `log show --last 5m --predicate 'process == "cupsd"'`; web UI at `http://localhost:631`.
+
+## 7. Harness API (`canon_print_test.sh`)
+
+```
+properties [all]      Printer properties (options + PPD defaults)
+ipp-attrs             Raw IPP Get-Printer-Attributes
+set  KEY=VALUE...     Edit defaults (validates keys; sudo lpadmin attempted, non-fatal on auth failure)
+reset KEY...          Restore options to starred printer defaults
+diff                  Show user defaults differing from printer defaults
+validate can[FILE]       cupsfilter dry-run with printer PPD (default: CUPS test image)
+print [FILE] [OPTS]   lp send + poll to COMPLETED (default: CUPS test image)
+status                Queue state, pending jobs, completed history, last job
+clean                 cancel -a (cancel all jobs on queue)
+```
+
+Environment: `PRINTER=<queue>` retargets everything, e.g.
+`PRINTER=Canon_E470_series ./canon_print_test.sh print` for the USB Canon.
+USB queues on this machine already have PPDs, so `validate`/`set` work unchanged.
+
+## 8. Extending to other printers / gotchas summary
+
+- USB vs network: identical API surface; only device URI and discovery differ.
+  USB URIs look like `usb://Canon/E470%20series?serial=...`; one physical
+  printer can have several queues (e.g. the HP 2700 exists as dnssd, ippusb
+  and USB queues — all same device).
+- AirPrint queues expose driver-generic options; vendor USB PPDs usually expose
+  more (the E470 PPD has richer Canon options than the MF4400 AirPrint set).
+- Queue names with trailing suffixes (`_2`) indicate duplicate registrations;
+  keep using the system default unless told otherwise.
+- Never assume `lpstat -o <jobid>` works — it takes destination names only.
+- `sudo lpadmin` may fail in non-interactive agents; treat as non-fatal and
+  surface the manual command to the human.

@@ -1191,10 +1191,12 @@ export class Settings {
       { value: 'grayscale', label: 'Grayscale' }
     ], ps.colorMode || 'color', (v) => { ps.colorMode = v }, true))
 
-    // Paper size — prefers the printer driver's own media list when available
-    // (so the menu never duplicates what the driver offers); falls back to the
-    // built-in size list. Stored on the default preset.
-    const paperOptionsBuiltIn = [
+    // Paper size — loaded FROM THE PRINTER first: the selector starts as
+    // "Loading paper sizes…", fills from the driver's PageSize list once it
+    // arrives, and only falls back to the built-in list when no printer is
+    // configured or the driver exposes no measurable sizes. Stored on the
+    // default preset.
+    const PAPER_BUILTIN_FALLBACK = [
       { value: '4x6', label: '4×6 (101.6×152.4 mm)' },
       { value: '2x6', label: '2×6 strip (50.8×152.4 mm)' },
       { value: '5x7', label: '5×7 (127×177.8 mm)' },
@@ -1202,8 +1204,9 @@ export class Settings {
       { value: 'Letter', label: 'Letter (215.9×279.4 mm)' },
     ]
     const preset = activePreset()
-    const paperRow = mkSelectRow('Paper size', paperOptionsBuiltIn, preset?.paperSize || '4x6', () => {}, false)
+    const paperRow = mkSelectRow('Paper size', [{ value: preset?.paperSize || '4x6', label: 'Loading paper sizes…' }], preset?.paperSize || '4x6', () => {}, false)
     const paperSelect = paperRow.querySelector('select') as HTMLSelectElement
+    paperSelect.disabled = true
     paperSelect.addEventListener('change', () => {
       preset.paperSize = paperSelect.value as any
       this.markDirty()
@@ -1211,42 +1214,77 @@ export class Settings {
     })
     box.appendChild(paperRow)
 
-    // Try to replace the built-in list with the driver's media sizes
-    const loadDriverPaperSizes = async () => {
+    const setPaperOptions = (options: { value: string; label: string }[]) => {
+      paperSelect.innerHTML = ''
+      for (const opt of options) {
+        const el = document.createElement('option')
+        el.value = opt.value
+        el.textContent = opt.label
+        paperSelect.appendChild(el)
+      }
+      // Keep the saved preset value selectable even when the printer doesn't
+      // offer it (e.g. saved 4x6 on a driver that lists no photo stock) —
+      // marked so the operator knows the driver will not receive that size.
+      const current = preset?.paperSize || '4x6'
+      if (!options.some((o) => o.value === current)) {
+        const el = document.createElement('option')
+        el.value = current
+        el.textContent = `${current} (not offered by printer)`
+        paperSelect.appendChild(el)
+      }
+      paperSelect.value = current
+      paperSelect.disabled = false
+    }
+
+    // Driver PageSize tokens → option rows with real dimensions
+    const parseDriverSizes = (values: string[]) => {
+      const out: { value: string; label: string }[] = []
+      for (const v of values) {
+        if (v === 'Custom.WIDTHxHEIGHT') continue // capability placeholder, not a size
+        const mm = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*mm/i)
+        const inch = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*in/i)
+        const fmt = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1))
+        if (mm) {
+          const w = parseFloat(mm[1]), h = parseFloat(mm[2])
+          out.push({ value: v, label: `${v} (${fmt(w)}×${fmt(h)} mm)` })
+        } else if (inch) {
+          const w = parseFloat(inch[1]) * 25.4, h = parseFloat(inch[2]) * 25.4
+          out.push({ value: v, label: `${v} (${fmt(w)}×${fmt(h)} mm)` })
+        } else {
+          out.push({ value: v, label: v }) // named size without dimensions
+        }
+      }
+      return out
+    }
+
+    const loadPaperSizesFromPrinter = async () => {
       const printer = ps.printerMode === 'named' ? ps.printerName : ''
-      if (!printer) return
+      if (!printer) {
+        setPaperOptions(PAPER_BUILTIN_FALLBACK)
+        return
+      }
       try {
         const options = (await window.snapsync?.listPrinterOptions(printer)) || []
-        const media = options.find((o: any) => o.name === 'media' || o.name === 'PageSize' || o.name === 'PageRate' || /media|paper.?size|pagesize/i.test(o.name))
-        if (!media || !media.values?.length) return
-        // Parse driver media tokens like "Custom.101.6x152.4mm" / "na_letter_8.5x11in" / "4x6"
-        const parsed: { value: string; label: string; w?: number; h?: number }[] = []
-        for (const v of media.values) {
-          const mm = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*mm/i)
-          const inch = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*in/i)
-          if (mm) parsed.push({ value: v, label: v, w: parseFloat(mm[1]), h: parseFloat(mm[2]) })
-          else if (inch) parsed.push({ value: v, label: v, w: parseFloat(inch[1]) * 25.4, h: parseFloat(inch[2]) * 25.4 })
-        }
-        if (!parsed.length) return
-        paperSelect.innerHTML = ''
-        for (const p of parsed) {
-          const el = document.createElement('option')
-          el.value = p.value
-          const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1))
-          el.textContent = `${p.label} (${fmt(p.w!)}×${fmt(p.h!)} mm)`
-          paperSelect.appendChild(el)
-        }
-        // Keep selection if the driver offers the current size, else keep it as a custom entry
-        if (Array.from(paperSelect.options).some((o) => o.value === preset.paperSize)) {
-          const custom = document.createElement('option')
-          custom.value = preset.paperSize
-          custom.textContent = `${preset.paperSize} (not offered by driver)`
-          paperSelect.appendChild(custom)
-        }
-        paperSelect.value = preset.paperSize
-      } catch {}
+        const media = options.find((o: any) => o.name === 'PageSize' || o.name === 'media')
+        const driverSizes = media?.values?.length ? parseDriverSizes(media.values) : []
+        if (driverSizes.length) setPaperOptions(driverSizes)
+        else setPaperOptions(PAPER_BUILTIN_FALLBACK)
+      } catch {
+        setPaperOptions(PAPER_BUILTIN_FALLBACK)
+      }
     }
-    void loadDriverPaperSizes()
+    void loadPaperSizesFromPrinter()
+
+    // Switching printers re-queries that printer's own paper sizes.
+    const printerSelectForPaper = printerRow.querySelector('select') as HTMLSelectElement
+    printerSelectForPaper.addEventListener('change', () => {
+      paperSelect.disabled = true
+      paperSelect.innerHTML = ''
+      const el = document.createElement('option')
+      el.textContent = 'Loading paper sizes…'
+      paperSelect.appendChild(el)
+      void loadPaperSizesFromPrinter()
+    })
 
     // Orientation: portrait / landscape (swaps paper width/height)
     box.appendChild(mkSelectRow('Orientation', [
@@ -1294,8 +1332,36 @@ export class Settings {
       }
       ps.advancedOptions = Object.keys(obj).length ? obj : undefined
       this.markDirty()
+      // Warn about keys the selected printer doesn't offer — CUPS silently
+      // accepts-and-ignores unknown options, so typos would print with defaults.
+      validateAdvancedOptions(obj, ps)
     })
     advRow.appendChild(advTextarea)
+    const advWarn = document.createElement('div')
+    advWarn.style.cssText = 'font-size: 0.6875rem; line-height: 1.35; margin-top: 0.375rem; display: none; color: var(--color-warning, #b45309);'
+    advRow.appendChild(advWarn)
+
+    async function validateAdvancedOptions(obj: Record<string, string>, settings: any) {
+      const printer = settings.printerMode === 'named' ? settings.printerName : ''
+      if (!printer || !Object.keys(obj).length) { advWarn.style.display = 'none'; return }
+      advWarn.textContent = 'Checking options against printer…'
+      advWarn.style.display = 'block'
+      try {
+        const options = (await window.snapsync?.listPrinterOptions(printer)) || []
+        const known = new Set(options.map((o: any) => o.name))
+        const unknown = Object.keys(obj).filter((k) => !known.has(k))
+        if (!options.length) {
+          advWarn.textContent = `Could not read options for "${printer}" — these will be sent unvalidated.`
+        } else if (unknown.length) {
+          advWarn.textContent = `Not offered by "${printer}" (likely ignored by CUPS): ${unknown.join(', ')}`
+        } else {
+          advWarn.style.display = 'none'
+        }
+      } catch {
+        advWarn.style.display = 'none'
+      }
+    }
+    void validateAdvancedOptions(ps.advancedOptions || {}, ps)
     box.appendChild(advRow)
 
     section.appendChild(box)
