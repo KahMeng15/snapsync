@@ -39,16 +39,25 @@ export async function listPrinters(): Promise<PrinterInfo[]> {
       isDefault: !!p.isDefault,
       status: p.status || 'unknown',
     }))
-  } catch {
+  } catch (err: any) {
+    console.error(`[print] listPrinters (electron getPrintersAsync) failed: ${err?.message || err}`)
     return []
   }
 }
 
 function run(cmd: string, args: string[]): Promise<string> {
+  console.log(`[print] $ ${cmd} ${args.map(a => a.includes(' ') ? `'${a}'` : a).join(' ')}`)
+  const t0 = Date.now()
   return new Promise((resolve, reject) => {
     execFile(cmd, args, { timeout: 15000 }, (err, stdout, stderr) => {
-      if (err) reject(new Error(stderr || err.message))
-      else resolve(stdout)
+      const ms = Date.now() - t0
+      if (err) {
+        console.error(`[print] ${cmd} failed in ${ms}ms — stderr: ${(stderr || err.message).trim()}`)
+        reject(new Error(stderr || err.message))
+      } else {
+        console.log(`[print] ${cmd} ok in ${ms}ms${stdout.trim() ? ` — stdout: ${stdout.trim()}` : ''}${stderr.trim() ? ` — stderr: ${stderr.trim()}` : ''}`)
+        resolve(stdout)
+      }
     })
   })
 }
@@ -71,7 +80,8 @@ async function listPrintersCups(): Promise<PrinterInfo[]> {
       }
     }
     return printers
-  } catch {
+  } catch (err: any) {
+    console.error(`[print] listPrintersCups (lpstat -p -d) failed: ${err?.message || err}`)
     return []
   }
 }
@@ -91,37 +101,71 @@ export interface PrintOptions {
   borderless?: boolean
   /** Tier 2: raw driver options passed verbatim as `lp -o key=value` (macOS); best-effort on Windows */
   advancedOptions?: Record<string, string>
+  /**
+   * The image is a pre-composed full sheet (n-up grid, borders, margins and
+   * scaling already baked in at 300 dpi). Print it 1:1: no fit-to-page and no
+   * additional page margins, since everything is already part of the bitmap.
+   */
+  precomposedSheet?: boolean
+  /** Sheet composition settings (used by printService to decide composition) */
+  scaling?: { mode: 'fit' | 'fill' | 'actual' | 'custom'; customPercent?: number }
+  border?: { mode: 'uniform' | 'per-side'; top: number; right: number; bottom: number; left: number; color: 'white' | 'black' }
+  nUp?: { mode: 'none' | 'row-h' | 'row-v' | 'grid'; cols?: number; rows?: number }
+  /** Paper orientation; landscape swaps the driver's width/height so a
+   * landscape-composed sheet is not re-rotated by the driver. */
+  orientation?: 'portrait' | 'landscape'
 }
 
 /**
  * Print an image file. Returns a human-readable result string or throws on hard failure.
  */
 export async function printImage(opts: PrintOptions): Promise<string> {
+  console.log(`[print] printImage: file=${opts.imagePath} printer=${opts.printerName || '(OS default)'} paper=${opts.paperSize} copies=${opts.copies} color=${opts.colorMode} fit=${opts.fit} align=${opts.align} orientation=${opts.orientation || 'portrait'} precomposedSheet=${!!opts.precomposedSheet} borderless=${!!opts.borderless} quality=${opts.quality || '(default)'} margins=${JSON.stringify(opts.margins)}${opts.advancedOptions ? ` advanced=${JSON.stringify(opts.advancedOptions)}` : ''}`)
   if (!fs.existsSync(opts.imagePath)) throw new Error(`Image not found: ${opts.imagePath}`)
+  if (fs.existsSync(opts.imagePath)) {
+    try {
+      const st = fs.statSync(opts.imagePath)
+      console.log(`[print] image file: ${st.size} bytes`)
+    } catch {}
+  }
+  const backend = process.platform === 'darwin' ? 'cups (lp)' : 'electron'
+  console.log(`[print] backend: ${backend}`)
   if (process.platform === 'darwin') return printViaCups(opts)
   return printViaElectron(opts)
 }
 
 async function printViaCups(opts: PrintOptions): Promise<string> {
-  const size = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
+  const baseSize = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
+  // Landscape: swap so the driver media matches the sheet's actual orientation.
+  const size = opts.orientation === 'landscape'
+    ? { width: baseSize.height, height: baseSize.width }
+    : baseSize
   const args: string[] = []
   if (opts.printerName) args.push('-d', opts.printerName)
   args.push('-n', String(Math.max(1, Math.min(20, opts.copies))))
   // Page setup
   args.push('-o', `media=Custom.${Math.round(size.width * 10)}x${Math.round(size.height * 10)}mm`)
-  if (opts.fit === 'contain') args.push('-o', 'fit-to-page')
+  if (opts.precomposedSheet) {
+    // The sheet bitmap already contains margins/fit — print 1:1, no scaling.
+    args.push('-o', 'ppi=300') // source dpi hint so CUPS maps pixels 1:1
+  } else if (opts.fit === 'contain') {
+    args.push('-o', 'fit-to-page')
+  }
   if (opts.colorMode === 'grayscale') args.push('-o', 'ColorModel=Gray')
   else args.push('-o', 'ColorModel=RGB')
   // Tier 1: quality + borderless (portable CUPS options where the driver supports them)
   if (opts.quality === 'draft') args.push('-o', 'cupsPrintQuality=3')
   else if (opts.quality === 'high') args.push('-o', 'cupsPrintQuality=600')
-  if (opts.borderless === true) {
+  if (opts.precomposedSheet) {
+    args.push('-o', 'Borderless=On')
+    args.push('-o', 'media=Custom.' + Math.round(size.width * 10) + 'x' + Math.round(size.height * 10) + 'mm.Fullbleed')
+  } else if (opts.borderless === true) {
     args.push('-o', 'Borderless=On') // common vendor option; ignored harmlessly if unsupported
     // Full-bleed media without hardware margins
     args.push('-o', 'media=Custom.' + Math.round(size.width * 10) + 'x' + Math.round(size.height * 10) + 'mm.Fullbleed')
   }
   const m = opts.margins
-  if (m.top || m.right || m.bottom || m.left) {
+  if (!opts.precomposedSheet && (m.top || m.right || m.bottom || m.left)) {
     args.push('-o', `page-top=${mmToIn(m.top)}`)
     args.push('-o', `page-right=${mmToIn(m.right)}`)
     args.push('-o', `page-bottom=${mmToIn(m.bottom)}`)
@@ -137,23 +181,30 @@ async function printViaCups(opts: PrintOptions): Promise<string> {
   }
   args.push('--') // end of options
   args.push(opts.imagePath)
+  console.log(`[print] lp command: lp ${args.map(a => a.includes(' ') ? `'${a}'` : a).join(' ')}`)
   const out = await run('lp', args)
+  console.log(`[print] lp accepted job: ${out.trim() || '(no output)'}`)
   return out.trim() || 'Print job submitted'
 }
 
 async function printViaElectron(opts: PrintOptions): Promise<string> {
   const win = BrowserWindow.getAllWindows()[0]
   if (!win) throw new Error('No window available for printing')
-  const size = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
-  // Encode the image in a hidden offscreen window and print silently.
+  const baseSize = PAPER_SIZES_MM[opts.paperSize] ?? PAPER_SIZES_MM['4x6']
+  const size = opts.orientation === 'landscape'
+    ? { width: baseSize.height, height: baseSize.width }
+    : baseSize
   const dataUrl = 'data:image/jpeg;base64,' + fs.readFileSync(opts.imagePath).toString('base64')
+  // Pre-composed sheets already carry margins; print edge-to-edge with no re-fit.
+  const pageMargin = opts.precomposedSheet ? '0mm 0mm 0mm 0mm' : `${opts.margins.top}mm ${opts.margins.right}mm ${opts.margins.bottom}mm ${opts.margins.left}mm`
   const html = `<!doctype html><html><head><style>
-    @page { size: ${size.width}mm ${size.height}mm; margin: ${opts.margins.top}mm ${opts.margins.right}mm ${opts.margins.bottom}mm ${opts.margins.left}mm; }
+    @page { size: ${size.width}mm ${size.height}mm; margin: ${pageMargin}; }
     html,body { margin:0; padding:0; }
     .wrap { width:100%; height:100vh; display:flex; align-items:${opts.align === 'top' ? 'flex-start' : 'center'}; justify-content:center; overflow:hidden; }
-    img { max-width:100%; max-height:100%; object-fit:${opts.fit === 'cover' ? 'cover' : 'contain'}; }
+    img { max-width:100%; max-height:100%; object-fit:${opts.precomposedSheet ? 'fill' : opts.fit === 'cover' ? 'cover' : 'contain'}; }
   </style></head><body><div class="wrap"><img src="${dataUrl}"></div></body></html>`
   const printWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
+  console.log(`[print] electron print: device=${opts.printerName || '(OS default)'} pageSize=${Math.round(size.width * 1000)}x${Math.round(size.height * 1000)} microns copies=${Math.max(1, Math.min(20, opts.copies))} color=${opts.colorMode === 'grayscale' ? 'bw' : 'color'} margins=${opts.precomposedSheet ? 'none' : opts.borderless === true ? 'none' : 'printableArea'} imageBytes=${fs.statSync(opts.imagePath).size}`)
   try {
     await printWin.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'))
     await new Promise<void>((resolve, reject) => {
@@ -164,13 +215,20 @@ async function printViaElectron(opts: PrintOptions): Promise<string> {
           copies: Math.max(1, Math.min(20, opts.copies)),
           deviceName: opts.printerName || undefined,
           color: opts.colorMode === 'grayscale' ? false : true,
-          margins: opts.borderless === true ? { marginType: 'none' } : { marginType: 'printableArea' },
+          margins: opts.borderless === true || opts.precomposedSheet
+            ? { marginType: 'none' }
+            : { marginType: 'printableArea' },
           // Chromium page size is in microns
           pageSize: { width: Math.round(size.width * 1000), height: Math.round(size.height * 1000) } as any,
         },
         (success, failureReason) => {
-          if (success) resolve()
-          else reject(new Error(failureReason || 'Print failed'))
+          if (success) {
+            console.log('[print] electron webContents.print: accepted by Chromium')
+            resolve()
+          } else {
+            console.error(`[print] electron webContents.print FAILED: ${failureReason || '(no reason given)'}`)
+            reject(new Error(failureReason || 'Print failed'))
+          }
         }
       )
     })
@@ -244,8 +302,11 @@ export async function listPrinterOptions(printerName: string): Promise<PrinterOp
   if (process.platform === 'darwin') {
     try {
       const out = await run('lpoptions', ['-p', printerName, '-l'])
-      return parseLpoptions(out)
-    } catch {
+      const parsed = parseLpoptions(out)
+      console.log(`[print] lpoptions ${printerName}: ${parsed.length} options`)
+      return parsed
+    } catch (err: any) {
+      console.error(`[print] lpoptions -p ${printerName} -l failed: ${err?.message || err}`)
       return []
     }
   }
@@ -262,7 +323,8 @@ export async function listPrinterOptions(printerName: string): Promise<PrinterOp
         })
       })
       return parsePowerShellOptions(out)
-    } catch {
+    } catch (err: any) {
+      console.error(`[print] Get-PrintConfiguration for "${printerName}" failed: ${err?.message || err}`)
       return []
     }
   }

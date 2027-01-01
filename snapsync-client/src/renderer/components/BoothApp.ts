@@ -5,8 +5,9 @@ import { PhotoPreview } from './PhotoPreview.js'
 import { OfflineIndicator } from './OfflineIndicator.js'
 import { Settings, connectBoothSocket, boothSocket } from './Settings.js'
 import { Gallery } from './Gallery.js'
-import { createButton, createModal, createInput, createSpinner } from '../utils/UIKit.js'
+import { createButton, createModal, createInput, createSpinner, showToast } from '../utils/UIKit.js'
 import { composeFrame, loadImages, type FrameConfig } from '../utils/frameCompositor.js'
+import { computeSheetLayout, renderSheet, PAPER_SIZES_MM } from '../utils/printLayout.js'
 
 
 type BoothState = 'idle' | 'live' | 'capturing' | 'preview' | 'paused' | 'retake-selection'
@@ -536,6 +537,7 @@ export class BoothApp {
     this.settings = new Settings(this.container, (s) => {
       const prevMode = this.cameraMode
       this.settingsData = s
+      ;(window as any).__snapsyncPrintSettings = (s as any)?.printSettings
       this.cameraMode = (s.cameraMode as CameraMode) || 'webcam'
       // If mode changed while live, restart preview in new mode
       if (this.isLive && prevMode !== this.cameraMode) {
@@ -1018,6 +1020,12 @@ export class BoothApp {
   // Printing
   // -------------------------------------------------------------------------
 
+  /** Log to devtools console AND persist to logs/app.log via the log-renderer IPC. */
+  private plog(level: 'log' | 'warn' | 'error', msg: string) {
+    console[level](`[print-ui] ${msg}`)
+    try { (window.snapsync as any)?.logRenderer?.(level === 'log' ? 'LOG' : level.toUpperCase(), `[print-ui] ${msg}`) } catch {}
+  }
+
   /**
    * Print photos for the given sessions using the locally cached frame.
    * Used both by operator "print" commands and auto-print after upload.
@@ -1025,25 +1033,63 @@ export class BoothApp {
   private async printSessionPhotos(sessionIds: string[], presetId?: string, copies?: number) {
     const printSettings = (this.settingsData as any)?.printSettings
     if (!printSettings?.enabled) {
-      console.log('[BoothApp] print skipped: printing disabled')
+      this.plog('warn', `print skipped for ${sessionIds.length} session(s): printing disabled in settings`)
       return
     }
 
     const effectivePreset = presetId || printSettings.defaultPresetId || 'preset-4x6'
+    this.plog('log', `print request: sessions=[${sessionIds.join(',')}] preset=${effectivePreset} requestedCopies=${copies || '(settings default)'} nUp=${JSON.stringify(printSettings.nUp || null)} scaling=${JSON.stringify(printSettings.scaling || null)} border=${JSON.stringify(printSettings.border || null)}`)
+
+    // Effective copies: n-up grids round up to whole sheets (sheets × cells).
+    const nUp = printSettings.nUp
+    const cells = nUp && nUp.mode !== 'none'
+      ? (nUp.mode === 'row-h' ? Math.max(1, nUp.cols ?? 1)
+        : nUp.mode === 'row-v' ? Math.max(1, nUp.rows ?? 1)
+        : Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1)))
+      : 1
 
     for (const sessionId of sessionIds) {
       try {
-        const images = await this.prepareSessionImages(sessionId)
+        let images = await this.prepareSessionImages(sessionId)
         if (images.length === 0) {
-          console.warn(`[BoothApp] no photos found for session ${sessionId}`)
+          this.plog('warn', `no photos resolved for session ${sessionId}; nothing to print`)
           continue
         }
+        this.plog('log', `session ${sessionId}: ${images.length} image(s) prepared (${images.join(', ')})`)
+
+        // Sheet composition: when n-up/borders/custom scaling is active, bake
+        // the exact sheet into a PNG (300 dpi) and print that 1:1, so output
+        // matches the settings-page preview by construction.
+        const presetMeta = (printSettings.presets || []).find((p: any) => p.id === effectivePreset)
+        if (cells > 1 || (printSettings.border && (printSettings.border.top > 0 || printSettings.border.right > 0 || printSettings.border.bottom > 0 || printSettings.border.left > 0)) || printSettings.scaling?.mode === 'fill' || printSettings.scaling?.mode === 'actual' || printSettings.scaling?.mode === 'custom') {
+          try {
+            images = [await this.composeSheet(images[0], {
+              paperSize: presetMeta?.paperSize || '4x6',
+              margins: presetMeta?.margins || { top: 0, right: 0, bottom: 0, left: 0 },
+              scaling: printSettings.scaling,
+              border: printSettings.border,
+              nUp,
+              orientation: printSettings.orientation,
+            })]
+          } catch (e) {
+            this.plog('error', `sheet composition failed, falling back to single framed image: ${e}`)
+            console.error('[BoothApp] sheet composition failed, printing single framed image:', e)
+          }
+        }
+
+        // Copies requested → sheets needed (ceil), printed copies = sheets × cells
+        const requestedCopies = copies || printSettings.copies || 1
+        const sheets = Math.max(1, Math.ceil(requestedCopies / cells))
+        this.plog('log', `copies math: requested=${requestedCopies} cellsPerSheet=${cells} → sheets=${sheets} (printed copies sent to queue)`)
+
         await window.snapsync?.printPhotos({
           images: images.map((imagePath) => ({ imagePath, sessionId })),
           presetId: effectivePreset,
-          copies: copies || printSettings.copies || 1
+          copies: sheets
         } as any)
+        this.plog('log', `printPhotos IPC sent: session=${sessionId} preset=${effectivePreset} images=${images.length} copies(sheets)=${sheets}`)
       } catch (e) {
+        this.plog('error', `failed to enqueue print for session ${sessionId}: ${e}`)
         console.error(`[BoothApp] failed to enqueue print for session ${sessionId}:`, e)
       }
     }
@@ -1070,22 +1116,29 @@ export class BoothApp {
       const res = await fetch(`${serverUrl}/api/booth/sessions/${encodeURIComponent(sessionId)}/photos`, {
         headers: { 'x-booth-otp': otp }
       })
-      if (!res.ok) return []
+      if (!res.ok) {
+        this.plog('warn', `fetch session photos for ${sessionId}: server returned ${res.status}`)
+        return []
+      }
       const data = await res.json()
       const urls: string[] = (data.photos || []).map((p: any) => p.url)
+      this.plog('log', `fetched ${urls.length} photo url(s) from server for session ${sessionId}`)
 
       const paths: string[] = []
       for (const url of urls) {
         try {
           const imgRes = await fetch(`${serverUrl}${url}`, { headers: { 'x-booth-otp': otp } })
-          if (!imgRes.ok) continue
+          if (!imgRes.ok) { this.plog('warn', `photo download failed (${imgRes.status}): ${serverUrl}${url}`); continue }
           const blob = await imgRes.blob()
           // Write to a temp file via IPC so the main-process printer can read it
           const buffer = await blob.arrayBuffer()
           const tmpPath = await this.writeTempImage(buffer, `${sessionId}_${paths.length + 1}.webp`)
           if (tmpPath) paths.push(tmpPath)
-        } catch {}
+        } catch (e) {
+          this.plog('error', `photo download error for ${serverUrl}${url}: ${e}`)
+        }
       }
+      this.plog('log', `session ${sessionId}: downloaded ${paths.length}/${urls.length} photo(s) to temp files`)
       return paths
     } catch (e) {
       console.error('[BoothApp] failed to fetch session photos from server:', e)
@@ -1096,7 +1149,12 @@ export class BoothApp {
   /** Compose the framed image locally (parity with server pipeline) for the given photo paths. */
   private async composeFramedLocal(paths: string[]): Promise<string[]> {
     try {
-      const frameId = (this.settingsData as any)?.activeFrameId || (this.settingsData as any)?.frameId
+      // Frame selection: explicit setting, else the first enabled cached frame.
+      let frameId = (this.settingsData as any)?.activeFrameId || (this.settingsData as any)?.frameId
+      if (!frameId) {
+        const frames = (await window.snapsync?.listCachedFrames()) || []
+        frameId = frames.find((f: any) => f.config && !f.config.disabled)?.id
+      }
       if (!frameId) return paths // no frame → print raw photos
 
       const cached = await window.snapsync?.getFrameImage(frameId)
@@ -1140,6 +1198,77 @@ export class BoothApp {
     } catch (e) {
       console.error('[BoothApp] writeTempImage failed:', e)
       return null
+    }
+  }
+
+  /**
+   * Bake the exact print sheet (n-up grid, borders, scaling, margins) into a
+   * single PNG at 300 dpi — the same layout engine the settings preview uses,
+   * so the printed output matches the preview by construction.
+   */
+  private async composeSheet(imagePath: string, opts: {
+    paperSize: string
+    margins: { top: number; right: number; bottom: number; left: number }
+    scaling?: any
+    border?: any
+    nUp?: any
+    orientation?: 'portrait' | 'landscape'
+  }): Promise<string> {
+    const [img] = await loadImages([imagePath])
+    const layout = computeSheetLayout({
+      paperSize: opts.paperSize,
+      margins: opts.margins,
+      scaling: opts.scaling,
+      border: opts.border,
+      nUp: opts.nUp,
+      orientation: opts.orientation,
+    })
+    const canvas = document.createElement('canvas')
+    renderSheet(canvas, layout, img, {
+      scaling: opts.scaling,
+      border: opts.border,
+      dpi: 300,
+      showCutGuides: false,
+    })
+    const blob: Blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('sheet toBlob failed'))), 'image/png')
+    )
+    const buffer = await blob.arrayBuffer()
+    const tmpPath = await this.writeTempImage(buffer, `sheet_${Date.now()}.png`)
+    if (!tmpPath) throw new Error('writeTempImage returned null for composed sheet')
+    this.plog('log', `composed print sheet: ${Math.round(layout.paperW)}x${Math.round(layout.paperH)}mm, ${layout.cells.length} cell(s), paper=${opts.paperSize} orientation=${opts.orientation || 'portrait'} nUp=${opts.nUp?.mode || 'none'} → ${tmpPath}`)
+    return tmpPath
+  }
+
+  /**
+   * Toast feedback for print job lifecycle (initiated / completed / failed).
+   * One toast per job id — later updates replace the same toast.
+   */
+  private showPrintToast(update: { jobId?: string; sessionId?: string; status: string; error?: string; queueDepth?: number }) {
+    const id = update.jobId ? `print-toast-${update.jobId}` : undefined
+    switch (update.status) {
+      case 'pending':
+        showToast(
+          update.queueDepth && update.queueDepth > 1
+            ? `Print queued (${update.queueDepth} in queue)`
+            : 'Sending to printer…',
+          'info',
+          3000,
+          id,
+        )
+        break
+      case 'printing':
+        showToast('Printing…', 'info', 0, id)
+        break
+      case 'completed':
+        showToast('Print complete ✓', 'success', 4000, id)
+        break
+      case 'failed':
+        showToast(`Print failed: ${update.error || 'printer error'}`, 'error', 8000, id)
+        break
+      case 'retrying':
+        showToast(`Print failed, retrying… (${update.error || 'printer error'})`, 'info', 5000, id)
+        break
     }
   }
 
@@ -1233,7 +1362,9 @@ export class BoothApp {
     })
     // Relay print queue status to the operator dashboard
     window.snapsync?.onPrintStatus((update: any) => {
+      this.plog('log', `print status update: job=${update.jobId} session=${update.sessionId || '?'} status=${update.status}${update.error ? ` error="${update.error}"` : ''} queueDepth=${update.queueDepth ?? '?'}`)
       try { boothSocket?.emit('print-status', update) } catch {}
+      this.showPrintToast(update)
     })
     // IPC path: commands forwarded from Electron main process (via HTTP polling fallback)
     window.snapsync?.onBoothCommand((cmd) => {
@@ -1246,8 +1377,9 @@ export class BoothApp {
       this.handleBoothCommand(cmd)
     })
     document.addEventListener('gallery-print-session', (e: Event) => {
-      const sessionId = (e as CustomEvent).detail?.sessionId
-      if (sessionId) this.printSessionPhotos([sessionId]).catch((err) => console.error('[booth] gallery reprint failed:', err))
+      const detail = (e as CustomEvent).detail || {}
+      if (detail.sessionId) this.printSessionPhotos([detail.sessionId], undefined, detail.copies)
+        .catch((err) => console.error('[booth] gallery reprint failed:', err))
     })
     document.addEventListener('preview-print-session', (e: Event) => {
       const detail = (e as CustomEvent).detail || {}

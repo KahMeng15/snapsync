@@ -4,15 +4,15 @@
 // gitignored ./sdk/ directory and is never redistributed.
 //
 // Threading model: one dedicated SDK thread owns the EDSDK lifecycle and
-// pumps the Win32 message loop so camera callbacks fire (EDSDK on Windows
-// delivers callbacks via that thread's message loop). Node submits named
-// tasks; each resolves a promise on the JS thread via a ThreadSafeFunction.
+// pumps EDSDK events so camera callbacks fire (Windows delivers callbacks
+// via the thread's message loop; macOS delivers them on EdsGetEvent calls).
+// Node submits named tasks; each resolves a promise on the JS thread via a
+// ThreadSafeFunction. All OS-specific code lives in edsdk_platform_*.cc.
 
 #include "edsdk_wrapper.h"
+#include "edsdk_platform.h"
 
-#include <windows.h>
-#include <edsdk.h>
-
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -21,6 +21,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <EDSDK.h>
 
 namespace edsdk {
 namespace {
@@ -41,7 +43,7 @@ struct SdkState {
 
   // Capture event handling
   EdsDirectoryItemRef pendingItem = nullptr; // set by DirItemRequestTransfer
-  HANDLE captureEvent = nullptr;             // signalled when pendingItem set
+  platform::CaptureSignal captureSignal;     // signalled when pendingItem set
 
   // Task queue
   std::mutex queueMutex;
@@ -76,7 +78,7 @@ const char* ErrText(EdsError err) {
 
 std::string Hex(EdsError e) {
   char b[16];
-  sprintf_s(b, sizeof(b), "0x%08lX", static_cast<unsigned long>(e));
+  snprintf(b, sizeof(b), "0x%08lX", static_cast<unsigned long>(e));
   return std::string(b);
 }
 
@@ -97,25 +99,22 @@ EdsError EDSCALLBACK OnObjectEvent(EdsObjectEvent event, EdsBaseRef object, EdsV
     // the SDK doesn't recycle it before the capture task picks it up.
     EdsRetain(object);
     g_state.pendingItem = static_cast<EdsDirectoryItemRef>(object);
-    SetEvent(g_state.captureEvent);
+    g_state.captureSignal.Set();
   }
   return EDS_ERR_OK;
 }
 
-// Win32 message pump — required for callback delivery on the SDK thread.
-void PumpMessages() {
-  MSG msg;
-  while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-    TranslateMessage(&msg);
-    DispatchMessageW(&msg);
-  }
-}
+// ---------------------------------------------------------------------------
+// Pump helpers (thin shims over the platform layer)
+// ---------------------------------------------------------------------------
 
-void PumpFor(DWORD ms) {
-  DWORD start = GetTickCount();
-  while (GetTickCount() - start < ms) {
-    PumpMessages();
-    Sleep(20);
+void PumpFor(int ms) {
+  auto start = std::chrono::steady_clock::now();
+  while (std::chrono::duration_cast<std::chrono::milliseconds>(
+           std::chrono::steady_clock::now() - start)
+           .count() < ms) {
+    platform::PumpMessages();
+    platform::SleepMs(20);
   }
 }
 
@@ -126,7 +125,6 @@ void PumpFor(DWORD ms) {
 class InitTask : public Task {
   void Run() override {
     if (g_state.initialized) { result.ok = true; return; }
-    g_state.captureEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!Check(EdsInitializeSDK(), result, "EdsInitializeSDK")) return;
     g_state.objectHandler = OnObjectEvent;
     // NOTE: handler registration on a NULL camera ref returns UNIMPLEMENTED
@@ -150,7 +148,6 @@ class TerminateTask : public Task {
       EdsTerminateSDK();
       g_state.initialized = false;
     }
-    if (g_state.captureEvent) { CloseHandle(g_state.captureEvent); g_state.captureEvent = nullptr; }
     result.ok = true;
   }
 };
@@ -158,7 +155,6 @@ class TerminateTask : public Task {
 void ReadModel(Napi::Env env, Napi::Object& o) {
   if (!g_state.camera) return;
   EdsDeviceInfo info{};
-  EdsUInt32 size = sizeof(info);
   if (EdsGetDeviceInfo(g_state.camera, &info) == EDS_ERR_OK) {
     o.Set("model", Napi::String::New(env, info.szDeviceDescription));
   }
@@ -313,15 +309,12 @@ public:
 
     if (!Check(EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0), result, "TakePicture")) return;
 
-    // Wait for DirItemRequestTransfer (message-pumped, bounded 10 s).
-    ResetEvent(g_state.captureEvent);
-    DWORD start = GetTickCount();
-    while (WaitForSingleObject(g_state.captureEvent, 100) == WAIT_TIMEOUT) {
-      PumpMessages();
-      if (GetTickCount() - start > 10000) {
-        result.error = "capture timed out waiting for image transfer event";
-        return;
-      }
+    // Wait for DirItemRequestTransfer (pumped, bounded 10 s).
+    g_state.pendingItem = nullptr;
+    g_state.captureSignal.Reset();
+    if (!g_state.captureSignal.Wait(10000)) {
+      result.error = "capture timed out waiting for image transfer event";
+      return;
     }
 
     EdsDirectoryItemRef item = g_state.pendingItem;
@@ -464,15 +457,31 @@ void SdkThreadLoop() {
       g_state.queue.pop_front();
     }
 
-    task->Run();
-    PumpMessages();
+    if (task->RunOnMainThread()) {
+      // macOS: every camera-visible call must run on the main (JS) thread
+      // (see edsdk_wrapper.h). Execute inline inside the BlockingCall
+      // callback, then resolve the promise. This blocks the SDK thread until
+      // the JS thread finishes it.
+      Task* t = task;
+      g_resultTsfn.BlockingCall([t](Napi::Env env, Napi::Function) {
+        t->Run();
+        t->BuildAndResolve(env);
+        delete t;
+      });
+    } else {
+      task->Run();
+      // After EdsTerminateSDK the SDK no longer delivers events; calling
+      // EdsGetEvent() past termination blocks indefinitely on macOS. The
+      // wrapper-level guard (initialized) applies on both platforms.
+      if (g_state.initialized) platform::PumpMessages();
 
-    // Hand the completed task back to the JS thread for promise resolution.
-    Task* t = task;
-    g_resultTsfn.BlockingCall([t](Napi::Env env, Napi::Function) {
-      t->BuildAndResolve(env);
-      delete t;
-    });
+      // Hand the completed task back to the JS thread for promise resolution.
+      Task* t = task;
+      g_resultTsfn.BlockingCall([t](Napi::Env env, Napi::Function) {
+        t->BuildAndResolve(env);
+        delete t;
+      });
+    }
   }
 }
 
@@ -540,31 +549,39 @@ Napi::Value ReleaseTsfn(const Napi::CallbackInfo& info) {
   if (g_tsfnReleased) return Napi::Boolean::New(env, false);
   g_tsfnReleased = true;
   g_resultTsfn.Release();
-  // Wake the SDK thread so it can observe the released state and exit,
-  // letting Node join it cleanly at environment teardown.
+  // Wake the SDK thread so it can observe the released state and exit, then
+  // join it: a joinable std::thread at process teardown triggers
+  // std::terminate (abort on exit, exit code 134).
   {
     std::lock_guard<std::mutex> lock(g_state.queueMutex);
     g_state.quit = true;
   }
   g_state.queueCv.notify_all();
+  if (g_sdkThread.joinable()) g_sdkThread.join();
   return Napi::Boolean::New(env, true);
 }
 
 // Exported: LoadLibraryW wrapper so JS can pre-load EDSDK.dll / EdsImage.dll
 // from the addon's own directory before require('edsdk.node') resolves
 // dependents. Returns true when the DLL loaded (or was already loaded).
+// Windows-only: on macOS the framework is linked via rpath at build time.
 Napi::Value LoadLibraryByPath(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   if (info.Length() < 1 || !info[0].IsString()) {
     Napi::TypeError::New(env, "loadLibrary(path: string)").ThrowAsJavaScriptException();
     return env.Undefined();
   }
+#ifdef _WIN32
   std::string utf8 = info[0].As<Napi::String>().Utf8Value();
   int wlen = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
   std::wstring wide(static_cast<size_t>(wlen), L'\0');
   MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, wide.data(), wlen);
   HMODULE mod = LoadLibraryW(wide.c_str());
   return Napi::Boolean::New(env, mod != nullptr);
+#else
+  (void)info;
+  return Napi::Boolean::New(env, true);
+#endif
 }
 
 namespace detail {

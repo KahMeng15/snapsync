@@ -80,6 +80,9 @@ const DEFAULT_SETTINGS = {
     colorMode: 'color',
     defaultPresetId: 'preset-4x6',
     presetByPaperSize: {},
+    scaling: { mode: 'fit', customPercent: undefined },
+    border: { mode: 'uniform', top: 0, right: 0, bottom: 0, left: 0, color: 'white' },
+    nUp: { mode: 'none' },
     presets: [
       { id: 'preset-4x6', name: '4x6 Photo', paperSize: '4x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
       { id: 'preset-2x6', name: '2x6 Strip', paperSize: '2x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
@@ -1280,35 +1283,100 @@ ipcMain.handle('print-test', async () => {
   const testPath = path.join(os.default.tmpdir(), `snapsync-test-print-${Date.now()}.png`)
   const { printImage } = await import('./printBackend')
   const size = { width: 101.6, height: 152.4 } // 4x6 mm
-  // Simple SVG test page
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width * 15}" height="${size.height * 15}">
-    <rect width="100%" height="100%" fill="white"/>
-    <rect x="20" y="20" width="calc(100% - 40)" height="calc(100% - 40)" fill="none" stroke="black" stroke-width="4"/>
-    <text x="50%" y="48%" text-anchor="middle" font-size="60" fill="black">SnapSync Test Print</text>
-    <text x="50%" y="56%" text-anchor="middle" font-size="36" fill="gray">${new Date().toISOString()}</text>
-  </svg>`
-  // Render via sharp-like: use nativeImage? Simpler — write SVG and print directly (CUPS can't print SVG reliably on all drivers; convert via Electron offscreen)
-  const testWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
+  const w = Math.round(size.width * 15)
+  const h = Math.round(size.height * 15)
+  // Render via an offscreen window drawing on a <canvas> (SVG-in-data-URL +
+  // calc() widths are unreliable; canvas gives a deterministic raster).
+  const html = `<!doctype html><html><body style="margin:0;background:#fff">
+    <canvas id="c" width="${w}" height="${h}"></canvas>
+    <script>
+      const c = document.getElementById('c')
+      const x = c.getContext('2d')
+      x.fillStyle = '#fff'; x.fillRect(0, 0, ${w}, ${h})
+      x.strokeStyle = '#000'; x.lineWidth = 10
+      x.strokeRect(24, 24, ${w - 48}, ${h - 48})
+      x.fillStyle = '#000'; x.textAlign = 'center'
+      x.font = 'bold ${Math.round(w * 0.075)}px sans-serif'
+      x.fillText('SnapSync Test Print', ${w / 2}, ${Math.round(h * 0.46)})
+      x.fillStyle = '#555'
+      x.font = '${Math.round(w * 0.04)}px sans-serif'
+      x.fillText(new Date().toISOString(), ${w / 2}, ${Math.round(h * 0.54)})
+      x.fillStyle = '#999'
+      x.font = '${Math.round(w * 0.032)}px sans-serif'
+      x.fillText('4x6 in @ 300 dpi', ${w / 2}, ${Math.round(h * 0.60)})
+      window.done = true
+    </script>
+  </body></html>`
+  // Size the window to the canvas — an 800x600 default clips the 1524x2286
+  // page and the capture comes back (mostly) blank.
+  const testWin = new BrowserWindow({
+    show: false,
+    width: w,
+    height: h,
+    useContentSize: true,
+    webPreferences: { offscreen: true, backgroundThrottling: false },
+  })
   try {
-    await testWin.loadURL('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'))
-    await new Promise(r => setTimeout(r, 300))
-    const img = await testWin.webContents.capturePage()
-    fs.writeFileSync(testPath, img.toPNG())
+    // capturePage() on an offscreen window can return the blank initial
+    // composite (an all-white PNG) before the canvas paints — which prints
+    // as a physically empty page. Grab a composited frame from the renderer's
+    // paint event instead, and verify the raster actually has ink on it.
+    const painted = new Promise<Electron.NativeImage>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('test page paint never fired (10s)')), 10000)
+      testWin.webContents.on('paint', (_event, _rect, image: Electron.NativeImage) => {
+        clearTimeout(timer)
+        resolve(image)
+      })
+    })
+    await testWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
+    await testWin.webContents.executeJavaScript('window.done === true', true)
+    // Give the compositor a moment to push a frame with the canvas drawn.
+    const img = await (async () => {
+      try { return await Promise.race([painted, new Promise<Electron.NativeImage>(r => setTimeout(() => r(null as any), 1500))]) } catch { return null as any }
+    })()
+    const captured = img || (await testWin.webContents.capturePage())
+    if (captured.isEmpty()) throw new Error('test page capture came back empty')
+    // Guard against the all-white capture: sample the pixels for any ink.
+    const size0 = captured.getSize()
+    const bitmap = captured.getBitmap()
+    let inked = false
+    for (let i = 0; i < bitmap.length; i += 4) {
+      if (bitmap[i] < 200 || bitmap[i + 1] < 200 || bitmap[i + 2] < 200) { inked = true; break }
+    }
+    console.log(`[print] test page captured: ${size0.width}x${size0.height}, ${captured.toPNG().length} bytes, inked=${inked}`)
+    if (!inked) throw new Error('test page capture is blank (all-white raster) — print aborted so no empty page is wasted')
+    fs.writeFileSync(testPath, captured.toPNG())
+    try { fs.writeFileSync('/tmp/snapsync-test-capture.png', captured.toPNG()) } catch {}
   } finally {
     testWin.destroy()
   }
   const settings = getSettingsSync().printSettings || {}
-  await printImage({
-    imagePath: testPath,
-    printerName: settings.printerMode === 'named' ? settings.printerName : undefined,
-    paperSize: settings.defaultPresetId?.includes('2x6') ? '2x6' : '4x6',
-    fit: 'contain',
-    align: 'center',
-    margins: { top: 0, right: 0, bottom: 0, left: 0 },
-    copies: 1,
-    colorMode: settings.colorMode ?? 'color',
-  })
-  try { fs.unlinkSync(testPath) } catch {}
+  const testJobId = `test-${Date.now()}`
+  const sendTestStatus = (status: string, error?: string) => {
+    console.log(`[print] test print status: ${status}${error ? ` (${error})` : ''}`)
+    if (_mainWindow && !_mainWindow.isDestroyed()) {
+      _mainWindow.webContents.send('print-status', { jobId: testJobId, status, error })
+    }
+  }
+  sendTestStatus('pending')
+  try {
+    await printImage({
+      imagePath: testPath,
+      printerName: settings.printerMode === 'named' ? settings.printerName : undefined,
+      paperSize: settings.defaultPresetId?.includes('2x6') ? '2x6' : '4x6',
+      fit: 'contain',
+      align: 'center',
+      margins: { top: 0, right: 0, bottom: 0, left: 0 },
+      copies: 1,
+      colorMode: settings.colorMode ?? 'color',
+    })
+    sendTestStatus('completed')
+  } catch (err: any) {
+    sendTestStatus('failed', err?.message || String(err))
+    throw err
+  } finally {
+    try { fs.unlinkSync(testPath) } catch {}
+  }
   return { success: true }
 })
 

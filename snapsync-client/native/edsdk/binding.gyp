@@ -9,6 +9,8 @@
         "<!(node -e \"process.stdout.write(require('path').join(process.execPath,'..','..'))\")/include/node"
       ],
       "conditions": [
+        ["OS=='win'", { "sources": ["edsdk_platform_win.cc"] }],
+        ["OS=='mac'", { "sources": ["edsdk_platform_mac.cc"] }],
         [
           "OS=='win'",
           {
@@ -28,6 +30,23 @@
                 ]
               }
             ]
+          }
+        ],
+        [
+          "OS=='mac'",
+          {
+            "defines": ["__MACOS__=1"],
+            "xcode_settings": {
+              "GCC_ENABLE_CPP_EXCEPTIONS": "YES",
+              "OTHER_CFLAGS": ["-DNODE_ADDON_API_CPP_EXCEPTIONS"],
+              "OTHER_LDFLAGS": [
+                "-F<!(node \"find-sdk.js\" framework)",
+                "-framework EDSDK",
+                "-framework CoreFoundation",
+                "-rpath <!(node \"find-sdk.js\" framework)"
+              ],
+              "CLANG_CXX_LIBRARY": "libc++"
+            }
           }
         ]
       ]

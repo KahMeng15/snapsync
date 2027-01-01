@@ -1,7 +1,34 @@
 import { PrintQueue, PrintJob } from './printQueue'
 import { printImage, listPrinters, PrintOptions } from './printBackend'
 
-/** Mirrors shared/print.ts PrintSettings (client doesn't depend on @snapsync/shared). */
+// PrintOptions carries scaling/border/nUp/precomposedSheet (declared in
+// printBackend.ts); PrintScaling/PrintBorder/PrintNUp types are mirrored below.
+
+/** Mirrors shared/print.ts types (client doesn't depend on @snapsync/shared). */
+interface PrintScaling { mode: 'fit' | 'fill' | 'actual' | 'custom'; customPercent?: number }
+interface PrintBorder { mode: 'uniform' | 'per-side'; top: number; right: number; bottom: number; left: number; color: 'white' | 'black' }
+interface PrintNUp { mode: 'none' | 'row-h' | 'row-v' | 'grid'; cols?: number; rows?: number }
+
+function cellsPerSheet(nUp?: PrintNUp): number {
+  if (!nUp || nUp.mode === 'none') return 1
+  if (nUp.mode === 'row-h') return Math.max(1, nUp.cols ?? 1)
+  if (nUp.mode === 'row-v') return Math.max(1, nUp.rows ?? 1)
+  return Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1))
+}
+
+/**
+ * True when the renderer must compose the sheet itself (n-up, borders, custom
+ * scaling). When set, the image is baked at 300 dpi and printed 1:1.
+ */
+function needsSheetComposition(
+  scaling?: PrintScaling, border?: PrintBorder, nUp?: PrintNUp,
+): boolean {
+  if (nUp && nUp.mode !== 'none') return true
+  if (border && (border.top > 0 || border.right > 0 || border.bottom > 0 || border.left > 0)) return true
+  if (scaling && (scaling.mode === 'fill' || scaling.mode === 'actual' || scaling.mode === 'custom')) return true
+  return false
+}
+
 interface PrintSettings {
   printerMode: 'default' | 'named'
   printerName?: string
@@ -47,6 +74,7 @@ export class PrintService {
   /** Queue a framed image for printing. */
   enqueue(job: { sessionId: string; imagePath: string; frameName?: string | null; presetId?: string; paperSize?: string; copies?: number }) {
     const id = this.queue.enqueue(job)
+    console.log(`[print] enqueue: id=${id} session=${job.sessionId} preset=${job.presetId || '(settings default)'} paper=${job.paperSize || '4x6'} copies=${job.copies ?? 1} frame=${job.frameName || '(none)'} image=${job.imagePath} queueDepth=${this.queue.getDepth()}`)
     this.emit({ jobId: id, sessionId: job.sessionId, status: 'pending', queueDepth: this.queue.getDepth() })
     this.drain().catch(() => {})
     return id
@@ -58,33 +86,43 @@ export class PrintService {
 
   async drain(): Promise<void> {
     if (this.draining || this.paused) return
+    console.log('[print] drain loop started')
     this.draining = true
     try {
       for (;;) {
-        if (this.paused) break
+        if (this.paused) { console.log('[print] drain loop: paused, stopping'); break }
         const jobs = this.queue.getPending(1)
         const job = jobs[0]
         if (!job) break
         await this.processJob(job)
       }
     } finally {
+      console.log('[print] drain loop finished')
       this.draining = false
     }
   }
 
   private async processJob(job: PrintJob) {
+    console.log(`[print] processJob start: id=${job.id} session=${job.session_id} image=${job.image_path} paper=${job.paper_size} copies=${job.copies} retries=${job.retries}`)
     this.queue.markPrinting(job.id)
     this.emit({ jobId: job.id, sessionId: job.session_id, status: 'printing', queueDepth: this.queue.getDepth() })
     try {
       const opts = this.resolveOptions(job)
+      const t0 = Date.now()
       await printImage(opts)
       this.queue.markCompleted(job.id)
+      console.log(`[print] job ${job.id} COMPLETED in ${Date.now() - t0}ms`)
       this.emit({ jobId: job.id, sessionId: job.session_id, status: 'completed', queueDepth: this.queue.getDepth() })
     } catch (err: any) {
       const msg = String(err?.message || err)
       // Retry up to 3 times (transient printer errors), then fail permanently
       this.queue.markFailed(job.id, msg, true)
       const status = this.queue.getAll(200).find(j => j.id === job.id)?.status ?? 'failed'
+      if (status === 'pending') {
+        console.warn(`[print] job ${job.id} failed, will retry (attempt ${(job.retries ?? 0) + 1}/3): ${msg}`)
+      } else {
+        console.error(`[print] job ${job.id} FAILED permanently after ${(job.retries ?? 0) + 1} attempts: ${msg}`)
+      }
       this.emit({ jobId: job.id, sessionId: job.session_id, status, error: msg, queueDepth: this.queue.getDepth() })
     }
   }
@@ -101,7 +139,7 @@ export class PrintService {
     const advancedOptions: Record<string, string> = {}
     if (s?.advancedOptions && typeof s.advancedOptions === 'object') Object.assign(advancedOptions, s.advancedOptions)
     if (preset?.advancedOptions && typeof preset.advancedOptions === 'object') Object.assign(advancedOptions, preset.advancedOptions)
-    return {
+    const resolved: PrintOptions = {
       imagePath: job.image_path,
       printerName: s?.printerMode === 'named' ? (job.paper_size === '2x6' ? s?.printerNameStrip || s?.printerName : s?.printerName) : undefined,
       paperSize: job.paper_size || '4x6',
@@ -120,7 +158,16 @@ export class PrintService {
       quality: preset?.quality,
       borderless: preset?.borderless,
       advancedOptions: Object.keys(advancedOptions).length ? advancedOptions : undefined,
+      // Sheet composition (n-up/borders/scaling) is a settings-level feature;
+      // the renderer bakes it into the image before enqueueing.
+      scaling: s?.scaling && typeof s.scaling === 'object' ? s.scaling : undefined,
+      border: s?.border && typeof s.border === 'object' ? s.border : undefined,
+      nUp: s?.nUp && typeof s.nUp === 'object' ? s.nUp : undefined,
+      orientation: s?.orientation === 'landscape' ? 'landscape' : 'portrait',
+      precomposedSheet: needsSheetComposition(s?.scaling, s?.border, s?.nUp),
     }
+    console.log(`[print] resolved options for job ${job.id}: printer=${resolved.printerName || '(OS default)'} preset=${preset?.id || '(none found)'} paper=${resolved.paperSize} fit=${resolved.fit} align=${resolved.align} copies=${resolved.copies} color=${resolved.colorMode} borderless=${resolved.borderless} quality=${resolved.quality || '(default)'} orientation=${resolved.orientation} precomposedSheet=${resolved.precomposedSheet}`)
+    return resolved
   }
 }
 

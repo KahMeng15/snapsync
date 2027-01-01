@@ -499,22 +499,76 @@ export class PhotoPreview {
     title.className = 'ui-copies-title'
     box.appendChild(title)
 
+    // n-up cells per sheet: the printed copy count rounds up to whole sheets
+    const ps = (window as any).__snapsyncPrintSettings
+    const nUp = ps?.nUp
+    const cells = nUp && nUp.mode !== 'none'
+      ? (nUp.mode === 'row-h' ? Math.max(1, nUp.cols ?? 1)
+        : nUp.mode === 'row-v' ? Math.max(1, nUp.rows ?? 1)
+        : Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1)))
+      : 1
+    const sheetsFor = (n: number) => Math.max(1, Math.ceil(n / cells))
+
+    const hint = document.createElement('p')
+    hint.className = 'ui-copies-hint'
+    hint.textContent = cells > 1
+      ? `${cells} copies per sheet — printing rounds up to whole sheets`
+      : ''
+    box.appendChild(hint)
+
+    const valueRow = document.createElement('div')
+    valueRow.className = 'ui-copies-value-row'
+
+    const minusBtn = document.createElement('button')
+    minusBtn.textContent = '−'
+    minusBtn.className = 'ui-copies-btn ui-copies-step'
+    const value = document.createElement('span')
+    value.textContent = '1'
+    value.className = 'ui-copies-value'
+    const plusBtn = document.createElement('button')
+    plusBtn.textContent = '+'
+    plusBtn.className = 'ui-copies-btn ui-copies-step'
+
+    let n = 1
+    const update = () => {
+      value.textContent = String(n)
+      hint.textContent = cells > 1
+        ? `${n} requested → ${sheetsFor(n)} sheet${sheetsFor(n) > 1 ? 's' : ''} × ${cells} = ${sheetsFor(n) * cells} copies`
+        : ''
+    }
+    minusBtn.addEventListener('click', () => { n = Math.max(1, n - 1); update() })
+    plusBtn.addEventListener('click', () => { n = Math.min(99, n + 1); update() })
+    update()
+
+    valueRow.appendChild(minusBtn)
+    valueRow.appendChild(value)
+    valueRow.appendChild(plusBtn)
+    box.appendChild(valueRow)
+
     const choices = document.createElement('div')
     choices.className = 'ui-copies-choices'
-    for (const n of [1, 2, 3, 4, 5]) {
+    for (const q of [1, 2, 4, 8]) {
       const btn = document.createElement('button')
-      btn.textContent = String(n)
+      btn.textContent = String(q)
       btn.className = 'ui-copies-btn'
-      btn.addEventListener('click', () => {
-        overlay.remove()
-        this.copiesOverlay = undefined
-        window.dispatchEvent(new CustomEvent('preview-print-session', {
-          detail: { sessionId, copies: n }
-        }))
-      })
+      btn.addEventListener('click', () => { n = q; update(); confirm() })
       choices.appendChild(btn)
     }
     box.appendChild(choices)
+
+    const confirm = () => {
+      overlay.remove()
+      this.copiesOverlay = undefined
+      window.dispatchEvent(new CustomEvent('preview-print-session', {
+        detail: { sessionId, copies: n }
+      }))
+    }
+
+    const confirmBtn = document.createElement('button')
+    confirmBtn.textContent = 'Print'
+    confirmBtn.className = 'ui-copies-confirm-btn'
+    confirmBtn.addEventListener('click', confirm)
+    box.appendChild(confirmBtn)
 
     const cancelBtn = document.createElement('button')
     cancelBtn.textContent = 'Cancel'

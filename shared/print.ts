@@ -23,6 +23,32 @@ export interface PrintLayoutPreset {
   advancedOptions?: Record<string, string>
 }
 
+/** How the image is scaled inside each print cell */
+export interface PrintScaling {
+  mode: 'fit' | 'fill' | 'actual' | 'custom'
+  /** percent (10-200), used when mode is 'custom' */
+  customPercent?: number
+}
+
+/** Border drawn around each image cell. Widths in mm. */
+export interface PrintBorder {
+  mode: 'uniform' | 'per-side'
+  top: number
+  right: number
+  bottom: number
+  left: number
+  color: 'white' | 'black'
+}
+
+/** Multiple copies of the same image on one sheet (n-up) */
+export interface PrintNUp {
+  mode: 'none' | 'row-h' | 'row-v' | 'grid'
+  /** columns (row-h / grid) */
+  cols?: number
+  /** rows (row-v / grid) */
+  rows?: number
+}
+
 export interface PrintSettings {
   enabled: boolean
   autoPrint: boolean
@@ -31,8 +57,17 @@ export interface PrintSettings {
   printerName?: string
   /** printer name override for 2x6 strip media, when dye-sub printer differs */
   printerNameStrip?: string
+  /** Kept for backward compat; per-print copies now come from the print prompt. */
   copies: number
   colorMode: 'color' | 'grayscale'
+  /** Image scaling inside the cell (default fit) */
+  scaling?: PrintScaling
+  /** Border around each image (default none = zero width) */
+  border?: PrintBorder
+  /** Multiple copies of the same image per sheet (default none) */
+  nUp?: PrintNUp
+  /** Paper orientation (default portrait; landscape swaps width/height) */
+  orientation?: 'portrait' | 'landscape'
   presets: PrintLayoutPreset[]
   /** preset id used when no size-specific preset matches */
   defaultPresetId: string
@@ -46,6 +81,10 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   printerMode: 'default',
   copies: 1,
   colorMode: 'color',
+  scaling: { mode: 'fit' },
+  border: { mode: 'uniform', top: 0, right: 0, bottom: 0, left: 0, color: 'white' },
+  nUp: { mode: 'none' },
+  orientation: 'portrait',
   presets: [
     { id: 'preset-4x6', name: '4x6 Photo', paperSize: '4x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
     { id: 'preset-2x6', name: '2x6 Strip', paperSize: '2x6', fit: 'contain', align: 'center', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
@@ -87,6 +126,10 @@ export function parsePrintSettings(raw: unknown): PrintSettings {
     printerNameStrip: typeof o.printerNameStrip === 'string' ? o.printerNameStrip : undefined,
     copies: clampNum(o.copies, 1, 20, 1),
     colorMode: o.colorMode === 'grayscale' ? 'grayscale' : 'color',
+    scaling: parseScaling(o.scaling),
+    border: parseBorder(o.border),
+    nUp: parseNUp(o.nUp),
+    orientation: o.orientation === 'landscape' ? 'landscape' : 'portrait',
     presets,
     defaultPresetId: typeof o.defaultPresetId === 'string' ? o.defaultPresetId : presets[0]?.id ?? DEFAULT_PRINT_SETTINGS.defaultPresetId,
     presetByPaperSize: o.presetByPaperSize && typeof o.presetByPaperSize === 'object' ? o.presetByPaperSize : {},
@@ -95,6 +138,63 @@ export function parsePrintSettings(raw: unknown): PrintSettings {
 
 function safeParse(s: string): unknown {
   try { return JSON.parse(s) } catch { return null }
+}
+
+function parseScaling(raw: unknown): PrintScaling {
+  if (!raw || typeof raw !== 'object') return { mode: 'fit' }
+  const r = raw as any
+  const mode = ['fit', 'fill', 'actual', 'custom'].includes(r.mode) ? r.mode : 'fit'
+  return {
+    mode,
+    customPercent: mode === 'custom' ? clampNum(r.customPercent, 10, 200, 100) : undefined,
+  }
+}
+
+function parseBorder(raw: unknown): PrintBorder {
+  if (!raw || typeof raw !== 'object') return { mode: 'uniform', top: 0, right: 0, bottom: 0, left: 0, color: 'white' }
+  const r = raw as any
+  return {
+    mode: r.mode === 'per-side' ? 'per-side' : 'uniform',
+    top: clampNum(r.top, 0, 50, 0),
+    right: clampNum(r.right, 0, 50, 0),
+    bottom: clampNum(r.bottom, 0, 50, 0),
+    left: clampNum(r.left, 0, 50, 0),
+    color: r.color === 'black' ? 'black' : 'white',
+  }
+}
+
+function parseNUp(raw: unknown): PrintNUp {
+  if (!raw || typeof raw !== 'object') return { mode: 'none' }
+  const r = raw as any
+  const mode = ['none', 'row-h', 'row-v', 'grid'].includes(r.mode) ? r.mode : 'none'
+  if (mode === 'none') return { mode: 'none' }
+  return {
+    mode,
+    cols: mode === 'grid' || mode === 'row-h' ? clampNum(r.cols, 1, 6, 2) : undefined,
+    rows: mode === 'grid' || mode === 'row-v' ? clampNum(r.rows, 1, 6, 2) : undefined,
+  }
+}
+
+/**
+ * Effective number of image cells per sheet for a layout.
+ * Used to compute total printable copies from user-requested copies.
+ */
+export function cellsPerSheet(nUp?: PrintNUp): number {
+  if (!nUp || nUp.mode === 'none') return 1
+  if (nUp.mode === 'row-h') return Math.max(1, nUp.cols ?? 1)
+  if (nUp.mode === 'row-v') return Math.max(1, nUp.rows ?? 1)
+  return Math.max(1, (nUp.cols ?? 1) * (nUp.rows ?? 1))
+}
+
+/** Total sheets needed: user copies rounded up to whole sheets of cells. */
+export function sheetsForCopies(copies: number, nUp?: PrintNUp): number {
+  const cells = cellsPerSheet(nUp)
+  return Math.max(1, Math.ceil(Math.max(1, copies) / cells))
+}
+
+/** Actual printed copies after rounding up to whole sheets. */
+export function printedCopies(copies: number, nUp?: PrintNUp): number {
+  return sheetsForCopies(copies, nUp) * cellsPerSheet(nUp)
 }
 
 /** Keep only plain-string keys/values for raw driver option pass-through */

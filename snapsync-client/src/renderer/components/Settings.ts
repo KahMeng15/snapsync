@@ -1,6 +1,8 @@
 import { io, Socket } from 'socket.io-client'
 import { createButton, createInput, createModal, createSpinner, createStatusBadge } from "../utils/UIKit.js"
 import { formatDateTime } from "../utils/dateFormat.js"
+import { computeSheetLayout, renderSheet } from "../utils/printLayout.js"
+import { composeFrame, FrameConfig } from "../utils/frameCompositor.js"
 
 export let boothSocket: Socket | null = null
 
@@ -910,30 +912,278 @@ export class Settings {
     }, false)
     box.appendChild(printerRow)
 
-    // Copies
-    const copiesRow = document.createElement('div')
-    copiesRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);'
-    const copiesLabel = document.createElement('label')
-    copiesLabel.textContent = 'Copies'
-    copiesLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
-    copiesRow.appendChild(copiesLabel)
-    const copiesInput = document.createElement('input')
-    copiesInput.type = 'number'
-    copiesInput.min = '1'
-    copiesInput.max = '20'
-    copiesInput.value = String(ps.copies || 1)
-    copiesInput.style.cssText = 'width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600; outline: none; text-align: center; box-sizing: border-box;'
-    copiesInput.addEventListener('change', () => {
-      let val = parseInt(copiesInput.value, 10)
-      if (isNaN(val)) val = 1
-      val = Math.max(1, Math.min(20, val))
-      copiesInput.value = String(val)
-      ps.copies = val
+    // Image scaling (fit / fill / actual / custom %)
+    const scaling = ps.scaling ?? { mode: 'fit', customPercent: 100 }
+    box.appendChild(mkSelectRow('Image scaling', [
+      { value: 'fit', label: 'Fit (letterbox)' },
+      { value: 'fill', label: 'Fill (crop)' },
+      { value: 'actual', label: 'Actual size (300 dpi)' },
+      { value: 'custom', label: 'Custom %' },
+    ], scaling.mode || 'fit', (v) => {
+      ps.scaling = { ...scaling, mode: v as any }
+      ps.scaling.customPercent = v === 'custom' ? (scaling.customPercent ?? 100) : undefined
       this.markDirty()
+      refreshPreview()
+    }, true))
+
+    // Custom scaling percent (visible only for custom mode)
+    const customScaleRow = document.createElement('div')
+    customScaleRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border);' + (scaling.mode === 'custom' ? '' : ' display: none;')
+    const csLabel = document.createElement('label')
+    csLabel.textContent = 'Custom scale %'
+    csLabel.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
+    customScaleRow.appendChild(csLabel)
+    const csInput = document.createElement('input')
+    csInput.type = 'number'
+    csInput.min = '10'
+    csInput.max = '200'
+    csInput.value = String(scaling.customPercent ?? 100)
+    csInput.style.cssText = 'width: 60px; padding: 0.375rem 0.5rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.875rem; font-weight: 600; outline: none; text-align: center; box-sizing: border-box;'
+    csInput.addEventListener('change', () => {
+      let val = parseInt(csInput.value, 10)
+      if (isNaN(val)) val = 100
+      val = Math.max(10, Math.min(200, val))
+      csInput.value = String(val)
+      ps.scaling = { ...(ps.scaling ?? { mode: 'custom' }), mode: 'custom', customPercent: val }
+      this.markDirty()
+      refreshPreview()
     })
-    this.numInputs.push(copiesInput)
-    copiesRow.appendChild(copiesInput)
-    box.appendChild(copiesRow)
+    customScaleRow.appendChild(csInput)
+    box.appendChild(customScaleRow)
+
+    // Border: width (mm) + color. 0 = no border. Uniform around each image.
+    const border = ps.border ?? { mode: 'uniform', top: 0, right: 0, bottom: 0, left: 0, color: 'white' }
+    const borderRow = document.createElement('div')
+    borderRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border); gap: 0.75rem;'
+    const bLbl = document.createElement('label')
+    bLbl.textContent = 'Border (mm)'
+    bLbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
+    borderRow.appendChild(bLbl)
+    const bControls = document.createElement('div')
+    bControls.style.cssText = 'display: flex; align-items: center; gap: 0.375rem;'
+    const mkBorderInput = (side: 'top' | 'right' | 'bottom' | 'left') => {
+      const inp = document.createElement('input')
+      inp.type = 'number'
+      inp.min = '0'
+      inp.max = '50'
+      inp.step = '0.5'
+      inp.title = side
+      inp.value = String(border[side] ?? 0)
+      inp.style.cssText = 'width: 48px; padding: 0.3125rem 0.25rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.8125rem; outline: none; text-align: center; box-sizing: border-box;'
+      inp.addEventListener('change', () => {
+        let val = parseFloat(inp.value)
+        if (isNaN(val) || val < 0) val = 0
+        val = Math.min(50, val)
+        inp.value = String(val)
+        ps.border = { ...(ps.border ?? { mode: 'uniform', color: 'white' }), mode: 'uniform', [side]: val }
+        this.markDirty()
+        refreshPreview()
+      })
+      return inp
+    }
+    bControls.appendChild(mkBorderInput('top'))
+    bControls.appendChild(mkBorderInput('right'))
+    bControls.appendChild(mkBorderInput('bottom'))
+    bControls.appendChild(mkBorderInput('left'))
+    const bColorSel = document.createElement('select')
+    bColorSel.title = 'Border color'
+    bColorSel.style.cssText = 'padding: 0.3125rem 0.375rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.8125rem; outline: none; cursor: pointer;'
+    for (const c of ['white', 'black']) {
+      const o = document.createElement('option')
+      o.value = c; o.textContent = c
+      bColorSel.appendChild(o)
+    }
+    bColorSel.value = border.color === 'black' ? 'black' : 'white'
+    bColorSel.addEventListener('change', () => {
+      ps.border = { ...(ps.border ?? { mode: 'uniform', top: 0, right: 0, bottom: 0, left: 0 }), color: bColorSel.value as any }
+      this.markDirty()
+      refreshPreview()
+    })
+    bControls.appendChild(bColorSel)
+    borderRow.appendChild(bControls)
+    box.appendChild(borderRow)
+
+    // Copies per sheet (n-up): none / horizontal row / vertical column / grid
+    const nUp = ps.nUp ?? { mode: 'none' }
+    box.appendChild(mkSelectRow('Copies per sheet', [
+      { value: 'none', label: 'Single image' },
+      { value: 'row-h', label: 'Row (horizontal)' },
+      { value: 'row-v', label: 'Column (vertical)' },
+      { value: 'grid', label: 'Grid' },
+    ], nUp.mode || 'none', (v) => {
+      ps.nUp = v === 'none' ? { mode: 'none' } : { mode: v as any, cols: nUp.cols ?? 2, rows: nUp.rows ?? 2 }
+      this.markDirty()
+      updateNupInputs()
+      refreshPreview()
+    }, false))
+
+    // n-up dimension inputs (cols / rows), visibility depends on mode
+    const nupRow = document.createElement('div')
+    nupRow.style.cssText = 'display: flex; padding: 0.75rem 1rem; background: var(--color-surface-alt); align-items: center; justify-content: space-between; border-top: 1px solid var(--color-border); gap: 0.75rem;'
+    const nupLbl = document.createElement('label')
+    nupLbl.textContent = 'Columns / Rows'
+    nupLbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500;'
+    nupRow.appendChild(nupLbl)
+    const nupControls = document.createElement('div')
+    nupControls.style.cssText = 'display: flex; align-items: center; gap: 0.375rem;'
+    const mkNupInput = (which: 'cols' | 'rows') => {
+      const inp = document.createElement('input')
+      inp.type = 'number'
+      inp.min = '1'
+      inp.max = '6'
+      inp.title = which
+      inp.value = String(nUp[which] ?? 2)
+      inp.style.cssText = 'width: 48px; padding: 0.3125rem 0.25rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-bg); color: var(--color-accent); font-size: 0.8125rem; outline: none; text-align: center; box-sizing: border-box;'
+      inp.addEventListener('change', () => {
+        let val = parseInt(inp.value, 10)
+        if (isNaN(val)) val = 2
+        val = Math.max(1, Math.min(6, val))
+        inp.value = String(val)
+        ps.nUp = { ...(ps.nUp ?? { mode: 'grid' }), [which]: val }
+        this.markDirty()
+        refreshPreview()
+      })
+      return inp
+    }
+    const colsInp = mkNupInput('cols')
+    const rowsInp = mkNupInput('rows')
+    nupControls.appendChild(colsInp)
+    nupControls.appendChild(rowsInp)
+    const cellsInfo = document.createElement('span')
+    cellsInfo.style.cssText = 'font-size: 0.6875rem; color: var(--color-text-muted); min-width: 4.5em;'
+    nupControls.appendChild(cellsInfo)
+    nupRow.appendChild(nupControls)
+    box.appendChild(nupRow)
+
+    const updateNupInputs = () => {
+      const mode = ps.nUp?.mode ?? 'none'
+      nupRow.style.display = mode === 'none' ? 'none' : 'flex'
+      colsInp.style.display = mode === 'row-h' || mode === 'grid' ? '' : 'none'
+      rowsInp.style.display = mode === 'row-v' || mode === 'grid' ? '' : 'none'
+      nupLbl.textContent = mode === 'row-h' ? 'Images across' : mode === 'row-v' ? 'Images down' : 'Columns / Rows'
+      const n = mode === 'row-h' ? (ps.nUp?.cols ?? 2)
+        : mode === 'row-v' ? (ps.nUp?.rows ?? 2)
+        : mode === 'grid' ? (ps.nUp?.cols ?? 2) * (ps.nUp?.rows ?? 2)
+        : 1
+      cellsInfo.textContent = `${n} per sheet`
+    }
+    updateNupInputs()
+
+    // ---- Live sheet preview (exact layout the printer will output) ----
+    const previewWrap = document.createElement('div')
+    previewWrap.style.cssText = 'padding: 0.75rem 1rem; background: var(--color-surface-alt); border-top: 1px solid var(--color-border);'
+    const previewLbl = document.createElement('label')
+    previewLbl.textContent = 'Print preview (actual paper layout)'
+    previewLbl.style.cssText = 'font-size: 0.875rem; color: var(--color-text-sub); font-weight: 500; display: block; margin-bottom: 0.375rem;'
+    previewWrap.appendChild(previewLbl)
+    const previewHint = document.createElement('div')
+    previewHint.textContent = 'Shows the exact sheet the printer outputs: paper size, margins, borders, scaling and copies-per-sheet.'
+    previewHint.style.cssText = 'font-size: 0.6875rem; color: var(--color-text-muted); margin-bottom: 0.5rem; line-height: 1.35;'
+    previewWrap.appendChild(previewHint)
+    const previewCanvas = document.createElement('canvas')
+    previewCanvas.style.cssText = 'display: block; max-width: 100%; max-height: 320px; width: auto; height: auto; margin: 0 auto; border: 1px solid var(--color-border); border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.15);'
+    previewWrap.appendChild(previewCanvas)
+    box.appendChild(previewWrap)
+
+    let sampleImg: HTMLImageElement | null = null
+
+    // The preset the paper-size menu edits (same resolution as drawPreview).
+    const activePreset = (): any => {
+      const presets: any[] = ps.presets || [
+        { id: 'preset-4x6', paperSize: '4x6', margins: { top: 0, right: 0, bottom: 0, left: 0 } },
+      ]
+      return presets.find((p: any) => p.id === (ps.defaultPresetId || 'preset-4x6')) || presets[0]
+    }
+
+    const drawPreview = () => {
+      try {
+        const preset = activePreset()
+        const layout = computeSheetLayout({
+          paperSize: preset.paperSize || '4x6',
+          margins: preset.margins || { top: 0, right: 0, bottom: 0, left: 0 },
+          scaling: ps.scaling,
+          border: ps.border,
+          nUp: ps.nUp,
+          orientation: (ps as any).orientation,
+        })
+        renderSheet(previewCanvas, layout, sampleImg, {
+          scaling: ps.scaling,
+          border: ps.border,
+          showCutGuides: true,
+        })
+      } catch (e) {
+        console.error('[Settings] preview render failed:', e)
+      }
+    }
+
+    const refreshPreview = () => drawPreview()
+
+    // Resolve the frame to preview: explicit setting, else the first enabled cached frame.
+    const resolveActiveFrameId = async (): Promise<string | null> => {
+      try {
+        const s: any = (this.settings as any) || {}
+        const explicit = s.activeFrameId || s.frameId
+        if (explicit) return explicit
+        const frames = (await window.snapsync?.listCachedFrames()) || []
+        const enabled = frames.find((f: any) => f.config && !f.config.disabled)
+        return enabled?.id ?? null
+      } catch { return null }
+    }
+
+    // Load a sample framed image (active frame + placeholder photo) for the preview.
+    const loadSampleImage = async () => {
+      // Placeholder photo sized from the active frame's canvas so the preview
+      // reflects the actual framed image aspect (frame size = image size).
+      let phW = 900, phH = 1200
+      try {
+        const fid0 = await resolveActiveFrameId()
+        const frames0 = (await window.snapsync?.listCachedFrames()) || []
+        const meta0 = frames0.find((f: any) => f.id === fid0)
+        if (meta0?.config?.canvasWidth && meta0?.config?.canvasHeight) {
+          phW = meta0.config.canvasWidth
+          phH = meta0.config.canvasHeight
+        }
+      } catch {}
+      const makePlaceholder = (): Promise<HTMLImageElement> => {
+        const ph = document.createElement('canvas')
+        ph.width = phW; ph.height = phH
+        const pctx = ph.getContext('2d')!
+        const grad = pctx.createLinearGradient(0, 0, phW, phH)
+        grad.addColorStop(0, '#7c9cc4'); grad.addColorStop(1, '#486e9e')
+        pctx.fillStyle = grad
+        pctx.fillRect(0, 0, phW, phH)
+        const img = new Image()
+        img.src = ph.toDataURL('image/png')
+        return new Promise((resolve) => { img.onload = () => resolve(img) })
+      }
+      try {
+        const frameId = await resolveActiveFrameId()
+        if (frameId) {
+          const cached = await window.snapsync?.getFrameImage(frameId)
+          const frames = await window.snapsync?.listCachedFrames()
+          const frameMeta = (frames || []).find((f: any) => f.id === frameId)
+          if (cached && frameMeta?.config) {
+            const frameImg = new Image()
+            frameImg.src = URL.createObjectURL(new Blob([cached as any], { type: 'image/png' }))
+            await new Promise((resolve, reject) => { frameImg.onload = resolve; frameImg.onerror = reject })
+            const photoImg = await makePlaceholder()
+            const canvas = await composeFrame(frameMeta.config as FrameConfig, frameImg, [photoImg])
+            const out = new Image()
+            out.src = canvas.toDataURL('image/png')
+            await new Promise((resolve) => { out.onload = resolve })
+            sampleImg = out
+          }
+        }
+      } catch (e) {
+        console.error('[Settings] failed to load sample framed image for preview:', e)
+      }
+      if (!sampleImg) {
+        try { sampleImg = await makePlaceholder() } catch {}
+      }
+      drawPreview()
+    }
+    void loadSampleImage()
+    drawPreview()
 
     // Color mode
     box.appendChild(mkSelectRow('Color', [
@@ -941,12 +1191,72 @@ export class Settings {
       { value: 'grayscale', label: 'Grayscale' }
     ], ps.colorMode || 'color', (v) => { ps.colorMode = v }, true))
 
-    // Default layout preset
-    box.appendChild(mkSelectRow('Layout preset', [
-      { value: 'preset-4x6', label: '4×6 Photo' },
-      { value: 'preset-2x6', label: '2×6 Strip' },
-      { value: 'preset-a4', label: 'A4 Sheet' }
-    ], ps.defaultPresetId || 'preset-4x6', (v) => { ps.defaultPresetId = v }, false))
+    // Paper size — prefers the printer driver's own media list when available
+    // (so the menu never duplicates what the driver offers); falls back to the
+    // built-in size list. Stored on the default preset.
+    const paperOptionsBuiltIn = [
+      { value: '4x6', label: '4×6 (101.6×152.4 mm)' },
+      { value: '2x6', label: '2×6 strip (50.8×152.4 mm)' },
+      { value: '5x7', label: '5×7 (127×177.8 mm)' },
+      { value: 'A4', label: 'A4 (210×297 mm)' },
+      { value: 'Letter', label: 'Letter (215.9×279.4 mm)' },
+    ]
+    const preset = activePreset()
+    const paperRow = mkSelectRow('Paper size', paperOptionsBuiltIn, preset?.paperSize || '4x6', () => {}, false)
+    const paperSelect = paperRow.querySelector('select') as HTMLSelectElement
+    paperSelect.addEventListener('change', () => {
+      preset.paperSize = paperSelect.value as any
+      this.markDirty()
+      refreshPreview()
+    })
+    box.appendChild(paperRow)
+
+    // Try to replace the built-in list with the driver's media sizes
+    const loadDriverPaperSizes = async () => {
+      const printer = ps.printerMode === 'named' ? ps.printerName : ''
+      if (!printer) return
+      try {
+        const options = (await window.snapsync?.listPrinterOptions(printer)) || []
+        const media = options.find((o: any) => o.name === 'media' || o.name === 'PageSize' || o.name === 'PageRate' || /media|paper.?size|pagesize/i.test(o.name))
+        if (!media || !media.values?.length) return
+        // Parse driver media tokens like "Custom.101.6x152.4mm" / "na_letter_8.5x11in" / "4x6"
+        const parsed: { value: string; label: string; w?: number; h?: number }[] = []
+        for (const v of media.values) {
+          const mm = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*mm/i)
+          const inch = v.match(/([\d.]+)\s*x\s*([\d.]+)\s*in/i)
+          if (mm) parsed.push({ value: v, label: v, w: parseFloat(mm[1]), h: parseFloat(mm[2]) })
+          else if (inch) parsed.push({ value: v, label: v, w: parseFloat(inch[1]) * 25.4, h: parseFloat(inch[2]) * 25.4 })
+        }
+        if (!parsed.length) return
+        paperSelect.innerHTML = ''
+        for (const p of parsed) {
+          const el = document.createElement('option')
+          el.value = p.value
+          const fmt = (v: number) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1))
+          el.textContent = `${p.label} (${fmt(p.w!)}×${fmt(p.h!)} mm)`
+          paperSelect.appendChild(el)
+        }
+        // Keep selection if the driver offers the current size, else keep it as a custom entry
+        if (Array.from(paperSelect.options).some((o) => o.value === preset.paperSize)) {
+          const custom = document.createElement('option')
+          custom.value = preset.paperSize
+          custom.textContent = `${preset.paperSize} (not offered by driver)`
+          paperSelect.appendChild(custom)
+        }
+        paperSelect.value = preset.paperSize
+      } catch {}
+    }
+    void loadDriverPaperSizes()
+
+    // Orientation: portrait / landscape (swaps paper width/height)
+    box.appendChild(mkSelectRow('Orientation', [
+      { value: 'portrait', label: 'Portrait' },
+      { value: 'landscape', label: 'Landscape' },
+    ], (ps as any).orientation || 'portrait', (v) => {
+      ;(ps as any).orientation = v
+      this.markDirty()
+      refreshPreview()
+    }, true))
 
     // Tier 1: print quality
     box.appendChild(mkSelectRow('Print quality', [
@@ -1115,6 +1425,13 @@ export class Settings {
     ;(this.settings as any).printSettings = ps
 
     return section
+  }
+
+  /** Replace the Print pane content so it binds to the current this.settings. */
+  private rebuildPrintPane() {
+    if (!this.panes?.print) return
+    this.panes.print.innerHTML = ''
+    this.panes.print.appendChild(this.createPrintSection())
   }
 
   private createQueueSection(): HTMLDivElement {
@@ -2250,6 +2567,10 @@ export class Settings {
       this.dirty = false
       window.snapsync?.getSettings().then((s) => {
         this.settings = { ...this.settings, ...s }
+        // The Print section binds to a snapshot of printSettings captured at
+        // construction time — rebuild it so edits mutate the freshly-loaded
+        // settings object that save() actually persists.
+        this.rebuildPrintPane()
         this.refreshFields()
         this.refreshConnectionStatus()
         this.refreshCameraSourceUI()

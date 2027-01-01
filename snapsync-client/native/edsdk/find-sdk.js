@@ -17,11 +17,16 @@ const mode = process.argv[2] || 'include' // "include" | "lib" | "check"
 const CANDIDATE_HEADERS = [
   'sdk/Windows/EDSDK_64/Header',
   'sdk/Windows/EDSDK/Header',
+  'sdk/Macintosh/EDSDK/Header',
   'sdk/Macintosh/EDSDK/Framework/Header',
 ]
 const CANDIDATE_LIBS = [
   'sdk/Windows/EDSDK_64/Library/EDSDK.lib',
   'sdk/Windows/EDSDK/Library/EDSDK.lib',
+]
+const CANDIDATE_FRAMEWORKS = [
+  'sdk/Macintosh/EDSDK/Framework',
+  'sdk/Macintosh/EDSDK/Framework/EDSDK.framework/Versions/A',
 ]
 
 function findExisting(candidates) {
@@ -69,6 +74,16 @@ if (mode === 'lib') {
     process.exit(1)
   }
   process.stdout.write(path.resolve(__dirname, path.dirname(libFile)))
+  process.exit(0)
+}
+
+if (mode === 'framework') {
+  const fw = findExisting(CANDIDATE_FRAMEWORKS)
+  if (!fw) {
+    process.stderr.write(FAIL_MSG)
+    process.exit(1)
+  }
+  process.stdout.write(path.resolve(__dirname, fw))
   process.exit(0)
 }
 

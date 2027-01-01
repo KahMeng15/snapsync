@@ -70,8 +70,9 @@ export class PrintQueue {
       job.frameName ?? null,
       job.presetId ?? '',
       job.paperSize ?? '4x6',
-      Math.max(1, Math.min(20, Math.round(job.copies ?? 1)))
+      Math.max(1, Math.min(100, Math.round(job.copies ?? 1)))
     )
+    console.log(`[print:queue] inserted job ${id} (session=${job.sessionId})`)
     return id
   }
 
@@ -92,8 +93,10 @@ export class PrintQueue {
   markFailed(id: string, error: string, retry = false) {
     if (retry) {
       this.db.prepare(`UPDATE print_jobs SET status = 'pending', retries = retries + 1, error = ?, updated_at = datetime('now') WHERE id = ? AND retries < 3`).run(error, id)
+      console.warn(`[print:queue] job ${id} marked for retry (retries incremented, error=${error})`)
     } else {
       this.db.prepare(`UPDATE print_jobs SET status = 'failed', error = ?, updated_at = datetime('now') WHERE id = ?`).run(error, id)
+      console.warn(`[print:queue] job ${id} marked FAILED (error=${error})`)
     }
   }
 

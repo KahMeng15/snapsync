@@ -40,6 +40,27 @@ class Task {
 public:
   virtual ~Task() { delete pending; }
   virtual void Run() = 0;
+  // macOS quirks (verified on 13.21.10 with an EOS 80D over USB):
+  //  - EdsTerminateSDK deadlocks when called from a non-main thread.
+  //  - Camera enumeration (EdsGetCameraList) finds zero cameras when run
+  //    from a non-main thread, even though the same calls succeed on the
+  //    main thread of the same process. EdsInitializeSDK itself works on a
+  //    worker thread, but every camera-visible call after it must run on
+  //    the main thread.
+  // Therefore on macOS ALL tasks run on the JS/main thread via a blocking
+  // TSFN call; the dedicated SDK thread only serializes/queues work there.
+  // Windows keeps the worker-thread model (its message pump must own the
+  // thread that called EdsInitializeSDK).
+  // __MACOS__ is defined by binding.gyp only for the wrapper's own TUs
+  // (EDSDK.h also uses it internally; the platform .cc files rely on the
+  // build selecting edsdk_platform_<os>.cc, not on this flag).
+  virtual bool RunOnMainThread() {
+#ifdef __MACOS__
+    return true;
+#else
+    return false;
+#endif
+  }
 
   // Build the JS value the promise resolves with. Default: {ok: bool} plus
   // error detail on failure (tasks with meaningful results override this).
