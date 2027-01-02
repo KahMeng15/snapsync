@@ -195,6 +195,14 @@ export class EdsdkCamera {
   private model = ''
   private liveviewActive = false
   private liveviewRunning = false // pump loop flag
+  /**
+   * Until when the pump should treat a frame stall as "capture in progress"
+   * instead of a dead stream. The camera suspends the EVF stream for the
+   * duration of its on-screen post-shot image review (user-configurable, can
+   * exceed the 10 s warm-up deadline); firing the shutter extends this so the
+   * pump rides out the review instead of declaring liveview dead.
+   */
+  private pumpStallUntil = 0
   private capturePath: string | null = null
 
   /** True when the native addon is present and loadable on this machine. */
@@ -337,7 +345,12 @@ export class EdsdkCamera {
             if (wait > 0) await new Promise((r) => setTimeout(r, wait))
             onFrame(f.jpeg)
           } else if (f.retryable) {
-            if (Date.now() > warmupDeadline) {
+            // During/after a shot the camera suppresses the EVF stream for its
+            // post-shot image review (user-settable, may exceed the warm-up
+            // deadline). Treat retryable stalls inside the capture window as
+            // capture-in-progress — keep waiting, don't kill the pump.
+            const captureHold = Date.now() < this.pumpStallUntil
+            if (!captureHold && Date.now() > warmupDeadline) {
               log.warn('[edsdk] liveview warm-up deadline exceeded')
               this.liveviewActive = false
               break
@@ -361,6 +374,7 @@ export class EdsdkCamera {
     if (!this.liveviewActive) return
     this.liveviewRunning = false
     this.liveviewActive = false
+    this.pumpStallUntil = 0
     try {
       await this.submit('stopLiveview')
     } catch (e) {
@@ -392,8 +406,25 @@ export class EdsdkCamera {
       require('os').tmpdir(),
       `snapsync-edsdk-${Date.now()}.jpg`,
     )
+    // Give the pump a capture window: the camera suspends EVF frames for the
+    // shot + its on-screen image review (user-settable, "Hold" can be long).
+    // 30 s covers the longest review setting; frames resume as soon as the
+    // review ends, so this only extends tolerance, never delays recovery.
+    this.pumpStallUntil = Date.now() + 30_000
+    const submitCapture = () =>
+      this.submit<{ success: boolean; path?: string; error?: string; code?: number }>('capture', { targetPath: target })
     try {
-      const res = await this.submit<{ success: boolean; path?: string; error?: string; code?: number }>('capture', { targetPath: target })
+      let res = await submitCapture()
+      // Hardware-verified on EOS 80D: when AF fails to lock during a liveview
+      // capture, the camera sometimes reports TakePicture OK but never fires
+      // the shutter — the 10 s wait times out and the shot is lost. Each shot
+      // is an independent AF attempt, so one immediate retry converts most of
+      // these silent failures into successful captures.
+      if (!res.success && res.error?.includes('capture timed out waiting for image transfer event')) {
+        log.warn('[edsdk] capture timed out (likely AF failure); retrying once')
+        this.pumpStallUntil = Date.now() + 30_000
+        res = await submitCapture()
+      }
       if (res.success) {
         log.ok(`[edsdk] capture → ${res.path}`)
       } else {

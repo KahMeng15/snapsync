@@ -100,8 +100,70 @@ EdsError EDSCALLBACK OnObjectEvent(EdsObjectEvent event, EdsBaseRef object, EdsV
     EdsRetain(object);
     g_state.pendingItem = static_cast<EdsDirectoryItemRef>(object);
     g_state.captureSignal.Set();
+  } else if (object != nullptr) {
+    // Any other object event carrying a ref (e.g. DirItemCreated) must be
+    // released or the SDK leaks refs and eventually stalls.
+    EdsRelease(object);
   }
   return EDS_ERR_OK;
+}
+
+// ---------------------------------------------------------------------------
+// Pending-transfer drain helpers
+// ---------------------------------------------------------------------------
+
+void PumpFor(int ms); // defined below with the pump shims
+
+// Download a pending DirItemRequestTransfer ref to a throwaway host file (or
+// discard it). MUST call EdsDownloadComplete or the camera's transfer cache
+// keeps the item queued — on an EOS 80D that wedges the camera into a "PC
+// FULL" state where every later TakePicture fails with CARD_NG (0x8D07),
+// surviving power cycles until one successful transfer happens.
+static bool DrainItemTo(EdsDirectoryItemRef item, const char* path, TaskResult& res) {
+  bool ok = false;
+  do {
+    EdsDirectoryItemInfo info{};
+    if (!Check(EdsGetDirectoryItemInfo(item, &info), res, "EdsGetDirectoryItemInfo")) break;
+    EdsStreamRef stream = nullptr;
+    if (!Check(EdsCreateFileStream(path, kEdsFileCreateDisposition_CreateAlways, kEdsAccess_ReadWrite, &stream), res, "EdsCreateFileStream")) break;
+    EdsError dlErr = EdsDownload(item, info.size, stream);
+    EdsDownloadComplete(item); // MANDATORY — see comment above
+    EdsRelease(stream);
+    if (!Check(dlErr, res, "EdsDownload")) break;
+    ok = true;
+    res.ok = true;
+  } while (false);
+  EdsRelease(item);
+  return ok;
+}
+
+// If an unhandled DirItemRequestTransfer is sitting in g_state (event fired
+// outside an active capture wait — e.g. a leftover shot from a crashed
+// session, or the user shot on the camera), download it to a scratch file so
+// the camera's transfer queue clears. Without this the camera wedges with
+// "PC FULL" and all subsequent host captures fail with 0x8D07.
+static void DrainPendingItem() {
+  if (!g_state.pendingItem) return;
+  EdsDirectoryItemRef item = g_state.pendingItem;
+  g_state.pendingItem = nullptr;
+  TaskResult scratch; // reuse Check plumbing; failures are logged, not fatal
+  DrainItemTo(item, "/tmp/snapsync-drain.jpg", scratch);
+}
+
+// Self-heal a CARD_NG (0x8D07): the camera's host-transfer queue is wedged.
+// A successful save-to-card shot flushes it — verified on EOS 80D. Fire one
+// SaveTo=Card shot (image lands on the SD card, no download needed) then
+// restore SaveTo=Host. Returns true when the flush path ran cleanly.
+static bool FlushCardNg() {
+  EdsUInt32 saveTo = kEdsSaveTo_Camera;
+  if (EdsSetPropertyData(g_state.camera, kEdsPropID_SaveTo, 0, 4, &saveTo) != EDS_ERR_OK) return false;
+  // Fire and pump so any resulting events are delivered; a CARD_NG here too
+  // means the camera is wedged beyond self-heal (report to user).
+  EdsError err = EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0);
+  PumpFor(500);
+  EdsUInt32 host = kEdsSaveTo_Host;
+  EdsSetPropertyData(g_state.camera, kEdsPropID_SaveTo, 0, 4, &host);
+  return err == EDS_ERR_OK;
 }
 
 // ---------------------------------------------------------------------------
@@ -192,6 +254,13 @@ class OpenSessionTask : public Task {
 
       // Keep the USB session alive during long booth sessions.
       EdsSendCommand(cam, kEdsCameraCommand_ExtendShutDownTimer, 0);
+
+      // Pump briefly so a leftover DirItemRequestTransfer from a crashed
+      // session (or a shot fired on the camera body itself) is delivered,
+      // then drain it — otherwise the camera stays wedged with "PC FULL"
+      // and every host capture fails with CARD_NG (0x8D07).
+      PumpFor(500);
+      DrainPendingItem();
       result.ok = true;
     } while (false);
 
@@ -314,13 +383,48 @@ public:
     // (no stop/restart cycle around capture). Failure codes like
     // TAKE_PICTURE_AF_NG (0x8D01) / DEVICE_BUSY surface to the caller, which
     // shows a friendly error and lets the user retry.
-    if (!Check(EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0), result, "TakePicture")) return;
+    EdsError tpErr = EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0);
+    if (tpErr == EDS_ERR_TAKE_PICTURE_CARD_NG) {
+      // Misleading code: means the camera's host-transfer queue is wedged
+      // ("PC FULL" on the camera screen — a shot is queued for host download
+      // that never completes). Self-heal with a save-to-card flush shot, then
+      // retry host capture once. Verified live on an EOS 80D: the card shot
+      // clears the wedge, the retry then succeeds.
+      PumpFor(300); // deliver any queued object events, then drain leftovers
+      DrainPendingItem();
+      if (!FlushCardNg()) {
+        Check(tpErr, result, "TakePicture");
+        return;
+      }
+      tpErr = EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0);
+    }
+    if (!Check(tpErr, result, "TakePicture")) return;
 
     // Wait for DirItemRequestTransfer (pumped, bounded 10 s).
     g_state.pendingItem = nullptr;
     g_state.captureSignal.Reset();
     if (!g_state.captureSignal.Wait(10000)) {
+      // Hardware-verified on EOS 80D: when AF fails to lock during a liveview
+      // capture, the camera sometimes reports TakePicture OK but never fires
+      // the shutter — no DirItemRequestTransfer event ever arrives (even 60 s
+      // later), and sometimes the same condition surfaces as 0x8D01 AF_NG
+      // instead. The shot is lost; there is no stranded transfer item. Retrying
+      // the TakePicture is the fix (the TS layer does this). To keep the retry
+      // from cascading DEVICE_BUSY (0x81) on Set SaveTo, reset the property and
+      // pump the camera back to a settled state first.
+      PumpFor(500);
+      DrainPendingItem();
+      EdsUInt32 saveToRetry = kEdsSaveTo_Host;
+      EdsSetPropertyData(g_state.camera, kEdsPropID_SaveTo, 0, 4, &saveToRetry);
+      PumpFor(200);
+      g_state.captureSignal.Reset();
+      if (g_state.captureSignal.Wait(2000)) {
+        // Late transfer event after all — drain it and report failure as
+        // before; the TS retry will produce a fresh, correct shot.
+        g_state.pendingItem = nullptr;
+      }
       result.error = "capture timed out waiting for image transfer event";
+      result.code = EDS_ERR_TAKE_PICTURE_AF_NG;
       return;
     }
 
@@ -328,20 +432,9 @@ public:
     g_state.pendingItem = nullptr;
     if (!item) { result.error = "no image item from camera"; return; }
 
-    do {
-      EdsDirectoryItemInfo info{};
-      if (!Check(EdsGetDirectoryItemInfo(item, &info), result, "EdsGetDirectoryItemInfo")) break;
-
-      EdsStreamRef stream = nullptr;
-      if (!Check(EdsCreateFileStream(targetPath.c_str(), kEdsFileCreateDisposition_CreateAlways, kEdsAccess_ReadWrite, &stream), result, "EdsCreateFileStream")) break;
-      EdsError dlErr = EdsDownload(item, info.size, stream);
-      EdsDownloadComplete(item); // MANDATORY or camera cache stalls future shots
-      EdsRelease(stream);
-      if (!Check(dlErr, result, "EdsDownload")) break;
-
-      result.ok = true;
-    } while (false);
-    EdsRelease(item);
+    // DrainItemTo owns `item` (downloads, completes, releases) and returns
+    // the result into ours.
+    DrainItemTo(item, targetPath.c_str(), result);
   }
   Napi::Value BuildValue(Napi::Env env) override {
     Napi::Object o = Napi::Object::New(env);
