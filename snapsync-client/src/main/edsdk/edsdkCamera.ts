@@ -372,18 +372,36 @@ export class EdsdkCamera {
 
   async capture(options?: { targetPath?: string }): Promise<{ success: boolean; path?: string; error?: string }> {
     if (!this.sessionOpen) return { success: false, error: 'camera not connected' }
-    // Liveview must be fully stopped before the shutter (mirror physics),
-    // matching DslrManager.prepCapture's contract — the caller handles that.
+    // Fire the shutter while liveview stays active — verified on EOS 80D:
+    // TakePicture succeeds during EVF streaming; frames resume ~50 ms after
+    // the shot. No stop/restart cycle needed (that was the multi-second
+    // "freeze": each liveview restart needs up to 5 stop/start cycles).
+    //
+    // But only trust a VALIDATED liveview: if the pump loop died (no frames
+    // for 10 s, warm-up deadline), self-heal with the 5-attempt validated
+    // start before firing, so we never shoot against a half-dead EVF state.
+    if (this.liveviewRunning && !this.liveviewActive) {
+      log.warn('[edsdk] capture — liveview pump died; re-validating before shutter')
+      await this.startLiveview(() => {})
+      if (!this.liveviewActive) {
+        return { success: false, error: 'liveview could not be re-validated before capture' }
+      }
+    }
     const path = require('path')
     const target = options?.targetPath || path.join(
       require('os').tmpdir(),
       `snapsync-edsdk-${Date.now()}.jpg`,
     )
     try {
-      const res = await this.submit<{ success: boolean; path?: string; error?: string }>('capture', { targetPath: target })
+      const res = await this.submit<{ success: boolean; path?: string; error?: string; code?: number }>('capture', { targetPath: target })
       if (res.success) {
         log.ok(`[edsdk] capture → ${res.path}`)
       } else {
+        // 36097 = EDS_ERR_TAKE_PICTURE_AF_NG: camera couldn't lock focus.
+        if (res.code === 36097) {
+          res.error =
+            'camera could not lock focus — check the lens AF/MF switch, lighting and subject contrast'
+        }
         log.warn('[edsdk] capture failed:', res.error)
       }
       return res
@@ -534,7 +552,7 @@ export class EdsdkCamera {
   async snapshotOriginalSettings(): Promise<void> { /* EDSDK writes are verified + reversible via applyExposure */ }
   async restoreOriginalSettings(): Promise<void> { /* see snapshotOriginalSettings */ }
   async restorePendingSettings(): Promise<void> { /* see snapshotOriginalSettings */ }
-  async prepCapture(): Promise<void> { /* capture() stops liveview via caller contract */ }
+  async prepCapture(): Promise<void> { /* no-op — EDSDK fires the shutter with liveview active */ }
   setWindow(_win: unknown): void { /* no event pushing yet */ }
 }
 

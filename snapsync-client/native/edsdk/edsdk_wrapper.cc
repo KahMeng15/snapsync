@@ -307,6 +307,13 @@ public:
     EdsCapacity cap{0x7FFFFFFF, 512, 0x7FFFFFFF};
     if (!Check(EdsSetCapacity(g_state.camera, cap), result, "EdsSetCapacity")) return;
 
+    // No retry backoff here. On macOS every task runs on the JS main thread
+    // (Task::RunOnMainThread() == true), so a PumpFor-backed retry loop would
+    // block the whole app for up to ~14 s per shot. Verified on EOS 80D:
+    // TakePicture succeeds first try while liveview is continuously active
+    // (no stop/restart cycle around capture). Failure codes like
+    // TAKE_PICTURE_AF_NG (0x8D01) / DEVICE_BUSY surface to the caller, which
+    // shows a friendly error and lets the user retry.
     if (!Check(EdsSendCommand(g_state.camera, kEdsCameraCommand_TakePicture, 0), result, "TakePicture")) return;
 
     // Wait for DirItemRequestTransfer (pumped, bounded 10 s).

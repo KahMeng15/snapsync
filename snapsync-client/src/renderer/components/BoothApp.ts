@@ -1878,7 +1878,7 @@ export class BoothApp {
           console.log(`[BoothApp] ⏱ Shutter offset: launching DSLR capture early (${offset}s before 0) at t+${Date.now() - tCountdownStart} ms`)
           capturePromise = (async () => {
             await this.prepDslrCapture().catch((err) => console.error('[BoothApp] prepDslrCapture failed:', err))
-            const p = window.snapsync?.capture({ liveviewStopped: true })
+            const p = window.snapsync?.capture({ liveviewStopped: false })
             if (!p) return { success: false, error: 'IPC bridge unavailable' }
             return await p
           })()
@@ -1941,15 +1941,14 @@ export class BoothApp {
 
         this.updateCaptureProgress(i + 1)
 
-        // Resume DSLR liveview between shots.
-        // Show a connecting overlay so the broken-image / placeholder is never
-        // visible while waiting for the first frame after a capture cycle.
+        // Liveview stays continuously active through captures (verified on EOS
+        // 80D with EDSDK). If it somehow dropped (frame pump died), restart it
+        // with the validated cycle before the next shot.
         if (this.cameraMode === 'dslr' && i < photoCount - 1) {
           if (!this.dslrPreview.isActive()) {
             const resumeOverlay = this.showConnectingOverlay()
             await this.dslrPreview.start()
             this.dslrPreview.element.style.filter = 'none'
-            // Hide the frozen taken photo now that live preview is back
             this.postCaptureEl.style.display = 'none'
             this.postCaptureEl.src = ''
             resumeOverlay.remove()
@@ -2084,7 +2083,7 @@ export class BoothApp {
           console.log(`[BoothApp] ⏱ Retake shutter offset: launching DSLR capture early (${offset}s before 0)`)
           capturePromise = (async () => {
             await this.prepDslrCapture().catch(() => {})
-            const p = window.snapsync?.capture({ liveviewStopped: true })
+            const p = window.snapsync?.capture({ liveviewStopped: false })
             if (!p) return { success: false, error: 'IPC bridge unavailable' }
             return await p
           })()
@@ -2175,6 +2174,8 @@ export class BoothApp {
 
       if (i < totalRetakes - 1) {
         if (this.cameraMode === 'dslr') {
+          // Liveview stays continuously active through captures — restart only
+          // if the frame pump actually died.
           if (!this.dslrPreview.isActive()) {
             const resumeOverlay = this.showConnectingOverlay()
             await this.dslrPreview.start()
@@ -2284,31 +2285,37 @@ export class BoothApp {
   }
 
   /**
-   * Fire the DSLR shutter for one shot.
+   * Fire the DSLR shutter for one shot — liveview stays continuously active.
+   *
+   * Verified on EOS 80D (EDSDK): TakePicture succeeds while the EVF stream is
+   * running; frames pause for ~2 frames around the shutter and resume ~50 ms
+   * later. Stopping/restarting liveview around each shot is what caused the
+   * multi-second "freeze" — each restart needs up to 5 stop/start cycles
+   * before frames actually flow on this camera.
    *
    * Sequence:
-   *  1. Pause liveview renderer (stop frame listener)
-   *  2. Call capture-photo IPC → main stops liveview, fires shutter, resumes liveview
-   *  3. Show "Processing…" overlay while waiting
-   *  4. Return result
+   *  1. Call capture-photo IPC → main fires the shutter (liveview untouched)
+   *  2. Show "Processing…" overlay while waiting
+   *  3. Return result
    */
   private async prepDslrCapture(): Promise<void> {
-    console.log('[BoothApp] prepDslrCapture() — stopping liveview (keep last frame frozen) + camera liveview early')
+    // Kept for shutterOffsetDelay early-launch parity. Liveview now stays up
+    // through capture, so there is nothing to stop here — main-side camera
+    // state (validated liveview) is left as-is.
+    console.log('[BoothApp] prepDslrCapture() — liveview stays active; nothing to stop')
     this.dslrPreview.element.style.filter = 'none'
-    await this.dslrPreview.stop(true)
-    await window.snapsync?.prepDslrCapture()
   }
 
   private async captureDslrShot(prepDone = false): Promise<{ success: boolean; path?: string; error?: string }> {
     this.showProcessingOverlay()
 
-    if (!prepDone) {
-      console.log('[BoothApp] captureDslrShot() — stopping liveview renderer before capture')
-      await this.dslrPreview.stop(true)
-    }
+    // prepDone previously meant "liveview already stopped by prepDslrCapture".
+    // Liveview now stays active through capture, so there is nothing extra to
+    // do — the parameter is kept so call sites stay unchanged.
+    void prepDone
 
     console.log('[BoothApp] captureDslrShot() — calling capture-photo IPC...')
-    const capturePromise = window.snapsync?.capture({ liveviewStopped: prepDone })
+    const capturePromise = window.snapsync?.capture({ liveviewStopped: false })
 
     // If the IPC bridge is unavailable, bail immediately — no false flash/sound.
     if (!capturePromise) {
